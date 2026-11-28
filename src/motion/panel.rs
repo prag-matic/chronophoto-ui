@@ -2,6 +2,8 @@
 
 use std::time::Instant;
 
+use gpui_kit::App;
+
 use super::pulse::DecayPulse;
 use super::scalar::InterpolatedScalar;
 use crate::tokens::DETENT_FLASH_MS;
@@ -33,6 +35,27 @@ impl PanelAnim {
 
 /// Domain-free panel dimension, extensible named panel tracks, scroll smoothing,
 /// and magnetic sash detent flash state.
+///
+/// # Examples
+///
+/// ```
+/// use std::time::{Duration, Instant};
+/// use chronophoto_ui::motion::PanelMotion;
+///
+/// let mut motion = PanelMotion::new();
+/// let t0 = Instant::now();
+/// motion.animate_sidebar(180.0, 256.0);
+/// motion.trigger_sash_detent(t0);
+///
+/// // Normal motion interpolates toward the target and flashes the detent.
+/// assert!(motion.step_with_motion(t0 + Duration::from_millis(16), false));
+/// assert!(motion.current_sidebar_width(256.0) < 256.0);
+///
+/// // Reduced motion snaps spatial tracks immediately and suppresses detent flash.
+/// assert!(!motion.step_with_motion(t0 + Duration::from_millis(32), true));
+/// assert_eq!(motion.current_sidebar_width(256.0), 256.0);
+/// assert_eq!(motion.sash_detent_flash(t0 + Duration::from_millis(32)), 0.0);
+/// ```
 #[derive(Debug)]
 pub struct PanelMotion {
     last_step_at: Option<Instant>,
@@ -169,6 +192,17 @@ impl PanelMotion {
         self.sash_detent_flash.intensity(now)
     }
 
+    /// Returns the current detent flash intensity, or `0.0` when `reduce_motion` is `true`.
+    pub fn sash_detent_flash_with_motion(&self, now: Instant, reduce_motion: bool) -> f32 {
+        self.sash_detent_flash
+            .intensity_with_motion(now, reduce_motion)
+    }
+
+    /// Returns the current detent flash intensity while honoring `cx.reduce_motion()`.
+    pub fn sash_detent_flash_for_app(&self, now: Instant, cx: &App) -> f32 {
+        self.sash_detent_flash.intensity_for_app(now, cx)
+    }
+
     /// Advances all panel and scroll animations toward their targets for `now`.
     ///
     /// Returns `true` while any animation or detent flash remains active.
@@ -224,52 +258,26 @@ impl PanelMotion {
         }
         any_active
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use super::*;
-
-    #[test]
-    fn panel_motion_interpolates_and_yields_to_immediate_drag() {
-        let mut motion = PanelMotion::new();
-        let t0 = Instant::now();
-        motion.animate_sidebar(52.0, 220.0);
-        motion.animate_track("right-inspector", 0.0, 300.0);
-        assert!(motion.step(t0 + Duration::from_millis(16)));
-        let mid = motion.current_sidebar_width(220.0);
-        assert!(mid > 52.0 && mid < 220.0);
-        let custom_mid = motion.current_track("right-inspector", 300.0);
-        assert!(custom_mid > 0.0 && custom_mid < 300.0);
-
-        // Pointer drag clears animation immediately with zero lag.
-        motion.set_sidebar_immediate();
-        motion.set_track_immediate("right-inspector");
-        assert_eq!(motion.current_sidebar_width(245.0), 245.0);
-        assert_eq!(motion.current_track("right-inspector", 280.0), 280.0);
-
-        // Detent flash decays cleanly.
-        motion.trigger_sash_detent(t0);
-        assert!(motion.sash_detent_flash(t0 + Duration::from_millis(40)) > 0.5);
-        assert_eq!(
-            motion.sash_detent_flash(t0 + Duration::from_millis(300)),
-            0.0
-        );
+    /// Advances all panel and scroll animations, or snaps all spatial tracks and clears
+    /// detent flash pulses immediately when `reduce_motion` is `true`.
+    pub fn step_with_motion(&mut self, now: Instant, reduce_motion: bool) -> bool {
+        if !reduce_motion {
+            return self.step(now);
+        }
+        self.last_step_at = None;
+        self.sidebar_anim = None;
+        self.inspector_anim = None;
+        self.custom_tracks.clear();
+        if let Some(anim) = self.table_scroll_anim.take() {
+            self.table_scroll_pending_y = Some(anim.target());
+        }
+        let _ = self.sash_detent_flash.step_with_motion(now, true);
+        false
     }
 
-    #[test]
-    fn panel_motion_table_scroll_steps_and_clears() {
-        let mut motion = PanelMotion::new();
-        let t0 = Instant::now();
-        motion.animate_table_scroll(0.0, 300.0);
-        assert!(motion.step(t0 + Duration::from_millis(16)));
-        let y = motion.take_table_scroll_y().expect("pending scroll offset");
-        assert!(y > 0.0 && y < 300.0);
-        assert!(motion.take_table_scroll_y().is_none());
-
-        motion.clear_table_scroll();
-        assert!(motion.current_table_scroll().is_none());
+    /// Advances all panel and scroll animations while honoring `cx.reduce_motion()`.
+    pub fn step_for_app(&mut self, now: Instant, cx: &App) -> bool {
+        self.step_with_motion(now, cx.reduce_motion())
     }
 }

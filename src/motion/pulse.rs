@@ -2,6 +2,8 @@
 
 use std::time::Instant;
 
+use gpui_kit::App;
+
 /// Computes an exponential ease-out decay from `1.0` at `0ms` to `0.0` at `duration_ms`.
 pub fn decay_ease_out(elapsed_ms: f32, duration_ms: f32) -> f32 {
     if elapsed_ms <= 0.0 {
@@ -15,6 +17,23 @@ pub fn decay_ease_out(elapsed_ms: f32, duration_ms: f32) -> f32 {
 }
 
 /// A transient ease-out pulse over a fixed duration in milliseconds.
+///
+/// # Examples
+///
+/// ```
+/// use std::time::Instant;
+/// use chronophoto_ui::motion::DecayPulse;
+///
+/// let mut pulse = DecayPulse::new(240.0);
+/// let now = Instant::now();
+/// pulse.trigger(now);
+/// assert_eq!(pulse.intensity_with_motion(now, false), 1.0);
+///
+/// // Reduced motion suppresses flash intensity and clears the active pulse.
+/// assert_eq!(pulse.intensity_with_motion(now, true), 0.0);
+/// assert!(!pulse.step_with_motion(now, true));
+/// assert_eq!(pulse.intensity(now), 0.0);
+/// ```
 #[derive(Debug, Clone, Copy)]
 pub struct DecayPulse {
     duration_ms: f32,
@@ -50,6 +69,20 @@ impl DecayPulse {
             .unwrap_or(0.0)
     }
 
+    /// Returns the pulse intensity at `now`, or `0.0` when `reduce_motion` is `true`.
+    pub fn intensity_with_motion(&self, now: Instant, reduce_motion: bool) -> f32 {
+        if reduce_motion {
+            0.0
+        } else {
+            self.intensity(now)
+        }
+    }
+
+    /// Returns the pulse intensity at `now` while honoring `cx.reduce_motion()`.
+    pub fn intensity_for_app(&self, now: Instant, cx: &App) -> f32 {
+        self.intensity_with_motion(now, cx.reduce_motion())
+    }
+
     /// Advances the pulse at `now`, clearing it once expired.
     ///
     /// Returns `true` while the pulse remains active.
@@ -64,6 +97,21 @@ impl DecayPulse {
             self.started_at = None;
             false
         }
+    }
+
+    /// Advances the pulse at `now`, clearing it immediately when `reduce_motion` is `true`.
+    pub fn step_with_motion(&mut self, now: Instant, reduce_motion: bool) -> bool {
+        if reduce_motion {
+            self.clear();
+            false
+        } else {
+            self.step(now)
+        }
+    }
+
+    /// Advances the pulse at `now` while honoring `cx.reduce_motion()`.
+    pub fn step_for_app(&mut self, now: Instant, cx: &App) -> bool {
+        self.step_with_motion(now, cx.reduce_motion())
     }
 }
 
@@ -96,5 +144,35 @@ mod tests {
 
         assert!(!pulse.step(t0 + Duration::from_millis(250)));
         assert_eq!(pulse.intensity(t0 + Duration::from_millis(250)), 0.0);
+    }
+
+    #[test]
+    fn decay_pulse_suppresses_flash_under_reduced_motion() {
+        let mut pulse = DecayPulse::new(240.0);
+        let t0 = Instant::now();
+        pulse.trigger(t0);
+
+        assert_eq!(pulse.intensity_with_motion(t0, true), 0.0);
+        assert!(!pulse.step_with_motion(t0, true));
+        assert_eq!(pulse.intensity(t0), 0.0);
+    }
+
+    #[cfg(feature = "test-support")]
+    #[gpui_kit::test]
+    fn decay_pulse_step_for_app_honors_reduce_motion(cx: &mut gpui_kit::TestAppContext) {
+        cx.update(|cx| {
+            let mut pulse = DecayPulse::new(240.0);
+            let t0 = Instant::now();
+            pulse.trigger(t0);
+
+            cx.set_reduce_motion(false);
+            assert!(pulse.step_for_app(t0, cx));
+            assert_eq!(pulse.intensity_for_app(t0, cx), 1.0);
+
+            cx.set_reduce_motion(true);
+            assert_eq!(pulse.intensity_for_app(t0, cx), 0.0);
+            assert!(!pulse.step_for_app(t0, cx));
+            assert_eq!(pulse.intensity(t0), 0.0);
+        });
     }
 }

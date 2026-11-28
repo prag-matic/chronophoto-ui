@@ -2,6 +2,8 @@
 //! and panel/scroll animations.
 
 pub mod panel;
+#[cfg(test)]
+mod panel_tests;
 pub mod pulse;
 pub mod scalar;
 
