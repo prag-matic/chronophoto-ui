@@ -32,8 +32,8 @@ impl SpecimenSection for ButtonsSpecimen {
         ];
         let borders = [
             ("None", CellBorder::None),
-            ("Left", CellBorder::Left),
-            ("Right", CellBorder::Right),
+            ("Start", CellBorder::Start),
+            ("End", CellBorder::End),
             ("Both", CellBorder::Both),
         ];
 

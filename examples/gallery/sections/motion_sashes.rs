@@ -62,7 +62,7 @@ impl SpecimenSection for MotionSashesSpecimen {
                                         .icon(IconName::Zap)
                                         .label("TRIGGER PULSE & DETENT")
                                         .tone(GridTone::Primary)
-                                        .border(CellBorder::Right)
+                                        .border(CellBorder::End)
                                         .on_click(cx.listener(|app, _, _, cx| {
                                             app.trigger_pulse(cx);
                                         })),

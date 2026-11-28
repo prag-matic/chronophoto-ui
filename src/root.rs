@@ -1,7 +1,10 @@
 //! Application bootstrap (`chronophoto_ui::init`) and [`ChronoRootPlugin`].
 
-use gpui_kit::base::{Root, RootPlugin};
-use gpui_kit::{App, Context, Global, IntoElement, Render, Window, px};
+use gpui_kit::base::{Root, RootPlugin, TooltipOverlay};
+use gpui_kit::{
+    App, AppContext as _, Context, Entity, Global, IntoElement, ParentElement as _, Render, Window,
+    div, px,
+};
 
 use crate::a11y::{Announcer, AnnouncerHost};
 use crate::theme::ChronoTheme;
@@ -14,21 +17,33 @@ impl Global for ChronoInitialized {}
 /// Presentation-layer [`RootPlugin`] mounted in every `gpui_kit::open_window` / [`Root`] window.
 ///
 /// Synchronizes `window.set_rem_size(px(16.0 * typography.effective_ui_scale()))` in
-/// [`RootPlugin::prepare`] and mounts [`AnnouncerHost`] for screen-reader announcements.
-pub struct ChronoRootPlugin;
+/// [`RootPlugin::prepare`] and mounts [`AnnouncerHost`] and `TooltipOverlay` (`LayerPriority::TOOLTIP = 200`).
+pub struct ChronoRootPlugin {
+    tooltip_overlay: Entity<TooltipOverlay>,
+}
 
 impl ChronoRootPlugin {
     fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe_global::<Announcer>(|_, cx| cx.notify()).detach();
         cx.observe_global::<ChronoTheme>(|_, cx| cx.notify())
             .detach();
-        Self
+        Self {
+            tooltip_overlay: cx.new(|_| TooltipOverlay::new()),
+        }
+    }
+
+    pub(crate) fn tooltip_overlay(window: &Window, cx: &App) -> Option<Entity<TooltipOverlay>> {
+        let root = window.root::<Root>()??;
+        let plugin = root.read(cx).plugin::<Self>()?;
+        Some(plugin.read(cx).tooltip_overlay.clone())
     }
 }
 
 impl Render for ChronoRootPlugin {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        AnnouncerHost::new()
+        div()
+            .child(AnnouncerHost::new())
+            .child(self.tooltip_overlay.clone())
     }
 }
 
@@ -73,9 +88,7 @@ pub fn init(cx: &mut App) {
 #[cfg(all(test, feature = "test-support"))]
 mod tests {
     use gpui_kit::base::test_support;
-    use gpui_kit::{
-        AppContext as _, Context, IntoElement, Render, TestAppContext, WindowAppearance, div,
-    };
+    use gpui_kit::{Context, IntoElement, Render, TestAppContext, WindowAppearance, div};
 
     use super::*;
     use crate::palette::CHRONOPHOTOGRAPHIC;

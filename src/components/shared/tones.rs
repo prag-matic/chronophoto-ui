@@ -7,6 +7,7 @@ use crate::palette::ThemePalette;
 
 /// Surface polarity and semantic emphasis for Table-Grid Cell components.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum GridTone {
     /// Work-surface header/toolbar tone (`surface_header_bg`, `surface_text`, `surface_border`).
     Surface,
@@ -100,28 +101,29 @@ pub enum CellBorder {
     /// No vertical dividers.
     #[default]
     None,
-    /// `1px` left divider only.
-    Left,
-    /// `1px` right divider only.
-    Right,
-    /// Both `1px` left and right dividers.
+    /// `1px` logical start divider only (left in LTR, right in RTL).
+    Start,
+    /// `1px` logical end divider only (right in LTR, left in RTL).
+    End,
+    /// Both `1px` start and end dividers.
     Both,
 }
 
 impl CellBorder {
-    /// Returns `true` when the left `1px` border should be rendered.
-    pub const fn has_left(self) -> bool {
-        matches!(self, Self::Left | Self::Both)
+    /// Returns `true` when the logical start `1px` border should be rendered.
+    pub const fn has_start(self) -> bool {
+        matches!(self, Self::Start | Self::Both)
     }
 
-    /// Returns `true` when the right `1px` border should be rendered.
-    pub const fn has_right(self) -> bool {
-        matches!(self, Self::Right | Self::Both)
+    /// Returns `true` when the logical end `1px` border should be rendered.
+    pub const fn has_end(self) -> bool {
+        matches!(self, Self::End | Self::Both)
     }
 }
 
 /// Semantic emphasis for a stamped monospace [`crate::components::indicators::GridBadge`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum BadgeTone {
     /// Standard neutral badge (`chrome_text` on `chrome_elevated`, `chrome_border`).
     #[default]
@@ -132,6 +134,8 @@ pub enum BadgeTone {
     Accent,
     /// Verified / completed badge (`success` ink and border).
     Success,
+    /// Caution / warning badge (`warning` ink and border).
+    Warning,
     /// Error / mismatch badge (`danger` ink and border).
     Danger,
 }
@@ -143,6 +147,7 @@ impl BadgeTone {
             Self::Neutral | Self::Muted => palette.chrome_border.hsla(),
             Self::Accent => palette.accent.hsla(),
             Self::Success => palette.success.hsla(),
+            Self::Warning => palette.warning.hsla(),
             Self::Danger => palette.danger.hsla(),
         }
     }
@@ -154,6 +159,7 @@ impl BadgeTone {
             Self::Muted => palette.chrome_muted.hsla(),
             Self::Accent => palette.accent.hsla(),
             Self::Success => palette.success.hsla(),
+            Self::Warning => palette.warning.hsla(),
             Self::Danger => palette.danger.hsla(),
         }
     }
@@ -162,13 +168,14 @@ impl BadgeTone {
     pub const fn font_weight(self) -> FontWeight {
         match self {
             Self::Neutral | Self::Muted => FontWeight::MEDIUM,
-            Self::Accent | Self::Success | Self::Danger => FontWeight::SEMIBOLD,
+            Self::Accent | Self::Success | Self::Warning | Self::Danger => FontWeight::SEMIBOLD,
         }
     }
 }
 
 /// Surface polarity for a vertical navigation row in [`crate::components::navigation::GridNavRow`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum NavRowTone {
     /// Chrome rail (`chrome_elevated` selected and hovered).
     #[default]
@@ -222,13 +229,18 @@ impl NavRowTone {
 
 /// Semantic emphasis for an [`crate::components::indicators::AlertBanner`] strip.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum AlertTone {
     /// Error / failure diagnostic strip (`danger`).
     #[default]
     Danger,
+    /// Caution / warning diagnostic strip (`warning`).
+    Warning,
     /// Positive confirmation strip (`success`).
     Success,
-    /// Highlighted notice / warning strip (`accent`).
+    /// Informational diagnostic strip (`info`).
+    Info,
+    /// Highlighted notice strip (`accent`).
     Accent,
 }
 
@@ -237,7 +249,9 @@ impl AlertTone {
     pub fn surface_bg(self, palette: &ThemePalette) -> Hsla {
         match self {
             Self::Danger => palette.danger_surface(),
+            Self::Warning => palette.warning_surface(),
             Self::Success => palette.success.hsla().opacity(0.14),
+            Self::Info => palette.info.hsla().opacity(0.14),
             Self::Accent => palette.accent.hsla().opacity(0.14),
         }
     }
@@ -246,7 +260,9 @@ impl AlertTone {
     pub fn accent_color(self, palette: &ThemePalette) -> Hsla {
         match self {
             Self::Danger => palette.danger.hsla(),
+            Self::Warning => palette.warning.hsla(),
             Self::Success => palette.success.hsla(),
+            Self::Info => palette.info.hsla(),
             Self::Accent => palette.accent.hsla(),
         }
     }
@@ -264,9 +280,9 @@ impl AlertTone {
     /// Returns the default Lucide icon for this alert tone.
     pub const fn default_icon(self) -> IconName {
         match self {
-            Self::Danger => IconName::TriangleAlert,
+            Self::Danger | Self::Warning => IconName::TriangleAlert,
             Self::Success => IconName::CircleCheck,
-            Self::Accent => IconName::Info,
+            Self::Info | Self::Accent => IconName::Info,
         }
     }
 }

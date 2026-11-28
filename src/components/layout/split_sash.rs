@@ -1,12 +1,13 @@
 //! Unified vertical/horizontal split resize sash with magnetic detent flash and readout pill.
 
+use std::rc::Rc;
+
 use gpui_kit::base::InteractiveElementExt;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
 use crate::components::shared::{
-    DoubleClickHandler, MouseDownHandler, SashResetHandler, SashStepHandler,
+    CloseHandler, DoubleClickHandler, GridTooltipExt as _, MouseDownHandler, SashStepHandler,
     apply_interactive_focus, is_keyboard_focused, resolve_focus_handle, resolve_mono_font,
 };
 use crate::theme::ChronoAppExt;
@@ -36,7 +37,7 @@ pub struct SplitSash {
     on_mouse_down: Option<MouseDownHandler>,
     on_double_click: Option<DoubleClickHandler>,
     on_step: Option<SashStepHandler>,
-    on_reset: Option<SashResetHandler>,
+    on_reset: Option<CloseHandler>,
 }
 
 impl SplitSash {
@@ -94,7 +95,7 @@ impl SplitSash {
         mut self,
         handler: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_mouse_down = Some(Box::new(handler));
+        self.on_mouse_down = Some(Rc::new(handler));
         self
     }
 
@@ -103,7 +104,7 @@ impl SplitSash {
         mut self,
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_double_click = Some(Box::new(handler));
+        self.on_double_click = Some(Rc::new(handler));
         self
     }
 
@@ -127,14 +128,14 @@ impl SplitSash {
 
     /// Registers a keyboard resize step callback (`delta` is `-16px`/`+16px`, or `±48px` with `Shift`,
     /// negative for Left/Up and positive for Right/Down).
-    pub fn on_step(mut self, handler: impl Fn(&f32, &mut Window, &mut App) + 'static) -> Self {
-        self.on_step = Some(Box::new(handler));
+    pub fn on_step(mut self, handler: impl Fn(f32, &mut Window, &mut App) + 'static) -> Self {
+        self.on_step = Some(Rc::new(handler));
         self
     }
 
     /// Registers a keyboard reset callback invoked when `Home` is pressed while focused.
-    pub fn on_reset(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
-        self.on_reset = Some(Box::new(handler));
+    pub fn on_reset(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_reset = Some(Rc::new(handler));
         self
     }
 }
@@ -181,9 +182,7 @@ impl RenderOnce for SplitSash {
             .flex()
             .relative()
             .hover(move |s| s.bg(hover_bg))
-            .when_some(self.tooltip, |el, tip| {
-                el.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-            })
+            .when_some(self.tooltip, |el, tip| el.grid_tooltip(tip))
             .when_some(self.on_mouse_down, |el, handler| {
                 el.on_mouse_down(MouseButton::Left, move |ev, window, cx| {
                     handler(ev, window, cx)
@@ -208,13 +207,13 @@ impl RenderOnce for SplitSash {
                     };
                     if let Some(d) = delta {
                         if let Some(ref handler) = on_step {
-                            handler(&d, window, cx);
+                            handler(d, window, cx);
                             cx.stop_propagation();
                         }
                     } else if ev.keystroke.key == "home"
                         && let Some(ref handler) = on_reset
                     {
-                        handler(&(), window, cx);
+                        handler(window, cx);
                         cx.stop_propagation();
                     }
                 })

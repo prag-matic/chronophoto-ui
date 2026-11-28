@@ -86,7 +86,7 @@ impl GalleryApp {
                                         .compact(true)
                                         .tone(GridTone::Chrome)
                                         .border(if idx < 3 {
-                                            CellBorder::Right
+                                            CellBorder::End
                                         } else {
                                             CellBorder::None
                                         })
@@ -159,7 +159,7 @@ impl GalleryApp {
                                                     "Toggle simulated OS dark/light appearance",
                                                 )
                                                 .tone(GridTone::Chrome)
-                                                .border(CellBorder::Right)
+                                                .border(CellBorder::End)
                                                 .compact(true)
                                                 .on_click(cx.listener(|app, _, window, cx| {
                                                     app.config.os_appearance =

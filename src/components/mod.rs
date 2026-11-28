@@ -186,8 +186,8 @@ mod gpui_tests {
                             .on_prepaint(move |b, _, _| c1.lock().unwrap().0 = Some(b))
                             .child(
                                 GridCellButton::new("c1")
-                                    .label("Right")
-                                    .border(CellBorder::Right)
+                                    .label("End")
+                                    .border(CellBorder::End)
                                     .track_focus(&self.focus_first),
                             ),
                     )

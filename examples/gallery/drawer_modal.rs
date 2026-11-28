@@ -24,23 +24,18 @@ impl GalleryApp {
             (DEFAULT_DRAWER_HEIGHT, MIN_DRAWER_HEIGHT, MAX_DRAWER_HEIGHT)
         };
         let (next, snapped) = snap_with_detent(raw, def, min, max);
-        let was_snapped = if sidebar {
-            self.sidebar_snapped
+        let (size_ref, snap_ref) = if sidebar {
+            self.motion.set_sidebar_immediate();
+            (&mut self.sidebar_width, &mut self.sidebar_snapped)
         } else {
-            self.drawer_snapped
+            self.motion.set_inspector_immediate();
+            (&mut self.drawer_height, &mut self.drawer_snapped)
         };
+        let was_snapped = std::mem::replace(snap_ref, snapped);
+        *size_ref = next;
         if snapped && !was_snapped {
             self.motion.trigger_sash_detent(Instant::now());
             self.ensure_animation_loop(cx);
-        }
-        if sidebar {
-            self.sidebar_width = next;
-            self.sidebar_snapped = snapped;
-            self.motion.set_sidebar_immediate();
-        } else {
-            self.drawer_height = next;
-            self.drawer_snapped = snapped;
-            self.motion.set_inspector_immediate();
         }
         cx.notify();
     }
@@ -124,6 +119,8 @@ impl GalleryApp {
                 "Drag or press Up/Down arrows to resize; double-click or Home to reset",
             )
         };
+        let entity = cx.entity().downgrade();
+        let entity_reset = entity.clone();
         SplitSash::new(id, axis)
             .active(dragging)
             .snapped(snapped)
@@ -149,15 +146,19 @@ impl GalleryApp {
                 cx.notify();
             }))
             .on_double_click(cx.listener(move |app, _, _, cx| app.reset_pane(sidebar, cx)))
-            .on_step(cx.listener(move |app, delta: &f32, _, cx| {
-                let raw = if sidebar {
-                    app.sidebar_width + *delta
-                } else {
-                    app.drawer_height - *delta
-                };
-                app.apply_pane_size(sidebar, raw, cx);
-            }))
-            .on_reset(cx.listener(move |app, _, _, cx| app.reset_pane(sidebar, cx)))
+            .on_step(move |delta, _, cx| {
+                let _ = entity.update(cx, |app, cx| {
+                    let raw = if sidebar {
+                        app.sidebar_width + delta
+                    } else {
+                        app.drawer_height - delta
+                    };
+                    app.apply_pane_size(sidebar, raw, cx);
+                });
+            })
+            .on_reset(move |_, cx| {
+                let _ = entity_reset.update(cx, |app, cx| app.reset_pane(sidebar, cx));
+            })
     }
 
     pub(crate) fn render_bottom_drawer(
@@ -167,8 +168,8 @@ impl GalleryApp {
     ) -> impl IntoElement {
         let palette = cx.chrono().palette;
         let reason_note = match mica_availability() {
-            Ok(()) => "Native Windows 11 Mica is available on this host.".to_string(),
-            Err(reason) => reason.status_note().to_string(),
+            Ok(()) => "Native Windows 11 Mica is available on this host.",
+            Err(reason) => reason.status_note(),
         };
 
         let backdrop_label = match palette.backdrop {
@@ -189,7 +190,7 @@ impl GalleryApp {
                     .as_ref()
                     .map(|act| format!("Last action: {act}"))
             })
-            .unwrap_or_else(|| reason_note.clone());
+            .unwrap_or_else(|| reason_note.to_string());
 
         div()
             .h(px(height))
@@ -267,7 +268,7 @@ impl GalleryApp {
                             GridCellButton::new("modal-cancel")
                                 .label("Cancel")
                                 .tone(GridTone::Chrome)
-                                .border(CellBorder::Left)
+                                .border(CellBorder::Start)
                                 .on_click(cx.listener(|app, _, _, cx| {
                                     app.modal_open = false;
                                     app.record_action("Dismissed calibration dialog", cx);
@@ -278,7 +279,7 @@ impl GalleryApp {
                                 .icon(IconName::Check)
                                 .label("Confirm")
                                 .tone(GridTone::Primary)
-                                .border(CellBorder::Left)
+                                .border(CellBorder::Start)
                                 .on_click(cx.listener(|app, _, _, cx| {
                                     app.modal_open = false;
                                     app.record_action("Confirmed calibration summary", cx);

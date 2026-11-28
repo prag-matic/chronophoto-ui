@@ -224,8 +224,8 @@ impl Render for SashHarness {
         div().size_full().child(
             SplitSash::new("test-sash", SashAxis::Vertical)
                 .track_focus(&self.handle)
-                .on_step(move |delta, _, _| steps.set(steps.get() + *delta))
-                .on_reset(move |_, _, _| resets.set(resets.get() + 1)),
+                .on_step(move |delta, _, _| steps.set(steps.get() + delta))
+                .on_reset(move |_, _| resets.set(resets.get() + 1)),
         )
     }
 }

@@ -1,14 +1,15 @@
 //! Vertical navigation rail item with active indicator bar and optional count cell.
 
+use std::rc::Rc;
+
 use gpui_kit::assets::IconNamed;
 use gpui_kit::component::Icon;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
 use crate::components::shared::{
-    ClickHandler, NavRowTone, apply_interactive_focus, focus_ring_color, focus_ring_overlay,
-    is_keyboard_focused, resolve_focus_handle, resolve_mono_font,
+    ClickHandler, GridTooltipExt as _, NavRowTone, apply_interactive_focus, focus_ring_color,
+    focus_ring_overlay, is_keyboard_focused, resolve_focus_handle, resolve_mono_font,
 };
 use crate::theme::ChronoAppExt;
 
@@ -123,7 +124,7 @@ impl GridNavRow {
         mut self,
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_click = Some(Box::new(handler));
+        self.on_click = Some(Rc::new(handler));
         self
     }
 }
@@ -191,9 +192,7 @@ impl RenderOnce for GridNavRow {
                     .opacity(0.55)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             })
-            .when_some(self.tooltip, |el, tip| {
-                el.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-            })
+            .when_some(self.tooltip, |el, tip| el.grid_tooltip(tip))
             .when_some(
                 (!self.disabled).then_some(self.on_click).flatten(),
                 |el, handler| el.on_click(move |ev, window, cx| handler(ev, window, cx)),

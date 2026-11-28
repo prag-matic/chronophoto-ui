@@ -57,7 +57,7 @@ impl GalleryApp {
                                     .label("COMPACT")
                                     .tooltip("Toggle compact spacing and metrics")
                                     .tone(GridTone::Chrome)
-                                    .border(CellBorder::Left)
+                                    .border(CellBorder::Start)
                                     .on_click(cx.listener(|app, _, window, cx| {
                                         app.open_menu = None;
                                         app.config.tokens =
@@ -82,7 +82,7 @@ impl GalleryApp {
                                     .label("MODAL")
                                     .tooltip("Open ModalPlate specimen (Esc or scrim to close)")
                                     .tone(GridTone::Primary)
-                                    .border(CellBorder::Left)
+                                    .border(CellBorder::Start)
                                     .on_click(cx.listener(|app, _, _, cx| {
                                         app.open_menu = None;
                                         app.modal_open = true;
@@ -101,7 +101,7 @@ impl GalleryApp {
             .label(label.to_string())
             .tooltip("Select theme preset")
             .tone(GridTone::Chrome)
-            .border(CellBorder::Left)
+            .border(CellBorder::Start)
             .on_click(cx.listener(|app, _, _, cx| {
                 app.open_menu = if app.open_menu == Some(HeaderMenu::Theme) {
                     None
@@ -169,7 +169,7 @@ impl GalleryApp {
             .label(label.to_string())
             .tooltip("Override active accent color")
             .tone(GridTone::Chrome)
-            .border(CellBorder::Left)
+            .border(CellBorder::Start)
             .on_click(cx.listener(|app, _, _, cx| {
                 app.open_menu = if app.open_menu == Some(HeaderMenu::Accent) {
                     None

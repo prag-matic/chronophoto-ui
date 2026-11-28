@@ -184,7 +184,7 @@ impl SpecimenSection for NavigationInputsSpecimen {
                                     .label("COPY")
                                     .tooltip("Copy input value to clipboard")
                                     .tone(GridTone::Chrome)
-                                    .border(CellBorder::Left)
+                                    .border(CellBorder::Start)
                                     .on_click(cx.listener(|app, _, _, cx| {
                                         let value = app.compact_input_state.read(cx).value();
                                         if value.is_empty() {

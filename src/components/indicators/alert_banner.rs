@@ -2,12 +2,11 @@
 
 use gpui_kit::assets::IconNamed;
 use gpui_kit::component::Icon;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
 use crate::components::actions::GridCellButton;
-use crate::components::shared::{AlertTone, resolve_mono_font};
+use crate::components::shared::{AlertTone, GridTooltipExt as _, resolve_mono_font};
 use crate::theme::ChronoAppExt;
 
 enum AlertActionItem {
@@ -154,7 +153,7 @@ impl RenderOnce for AlertBanner {
                     .items_center()
                     .gap(pad_sm)
                     .min_w_0()
-                    .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+                    .grid_tooltip(tip)
                     .child(
                         Icon::default()
                             .path(icon_path)

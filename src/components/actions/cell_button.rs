@@ -1,14 +1,17 @@
 //! Full-height rectangular table-cell button primitive.
 
+use std::rc::Rc;
+
 use gpui_kit::assets::IconNamed;
+use gpui_kit::base::LogicalStyledExt;
 use gpui_kit::component::Icon;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
 use crate::components::shared::{
-    CellBorder, ClickHandler, GridTone, apply_interactive_focus, focus_ring_color,
-    focus_ring_overlay, is_keyboard_focused, resolve_focus_handle, resolve_mono_font,
+    CellBorder, ClickHandler, GridTone, GridTooltipExt as _, apply_interactive_focus,
+    focus_ring_color, focus_ring_overlay, is_keyboard_focused, resolve_focus_handle,
+    resolve_mono_font,
 };
 use crate::theme::ChronoAppExt;
 
@@ -195,7 +198,7 @@ impl GridCellButton {
         mut self,
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_click = Some(Box::new(handler));
+        self.on_click = Some(Rc::new(handler));
         self
     }
 }
@@ -210,49 +213,49 @@ impl RenderOnce for GridCellButton {
             .or_else(|| self.label.clone())
             .or_else(|| self.tooltip.clone());
 
-        let chrono = cx.chrono();
-        let palette = &chrono.palette;
-        let text_size = chrono.typography.scale(chrono.tokens.typography.micro.size);
-        let mono = resolve_mono_font(cx);
-
-        let border_col = self.tone.border_color(palette);
+        let (palette, tokens, text_size) = {
+            let chrono = cx.chrono();
+            (
+                chrono.palette,
+                chrono.tokens,
+                chrono.typography.scale(chrono.tokens.typography.micro.size),
+            )
+        };
+        let border_col = self.tone.border_color(&palette);
         let rest_bg = self
             .rest_bg_override
-            .unwrap_or_else(|| self.tone.rest_bg(palette));
+            .unwrap_or_else(|| self.tone.rest_bg(&palette));
         let rest_fg = if self.disabled {
-            self.tone.muted_fg(palette)
+            self.tone.muted_fg(&palette)
         } else {
             self.rest_fg_override
-                .unwrap_or_else(|| self.tone.rest_fg(palette))
+                .unwrap_or_else(|| self.tone.rest_fg(&palette))
         };
         let hover_bg = self
             .hover_bg_override
-            .unwrap_or_else(|| self.tone.hover_bg(palette));
+            .unwrap_or_else(|| self.tone.hover_bg(&palette));
         let hover_fg = self
             .hover_fg_override
-            .unwrap_or_else(|| self.tone.hover_fg(palette));
-        let ring_col = focus_ring_color(palette, self.tone == GridTone::Primary);
+            .unwrap_or_else(|| self.tone.hover_fg(&palette));
+        let ring_col = focus_ring_color(&palette, self.tone == GridTone::Primary);
+        let h_pad = [tokens.spacing.md, tokens.spacing.sm][usize::from(self.compact)];
+        let mono = resolve_mono_font(cx);
 
-        let h_pad = if self.compact {
-            chrono.tokens.spacing.sm
-        } else {
-            chrono.tokens.spacing.md
-        };
-
-        let root = div()
+        let mut root = div()
             .id(self.id)
             .role(Role::Button)
             .when_some(aria_label, |el, label| el.aria_label(label))
             .relative()
             .h_full()
             .min_w_0()
-            .px(h_pad)
-            .when(self.border.has_left(), |el| {
-                el.border_l_1().border_color(border_col)
-            })
-            .when(self.border.has_right(), |el| {
-                el.border_r_1().border_color(border_col)
-            })
+            .px(h_pad);
+        if self.border.has_start() {
+            root = root.border_s(px(1.0), cx).border_color(border_col);
+        }
+        if self.border.has_end() {
+            root = root.border_e(px(1.0), cx).border_color(border_col);
+        }
+        let root = root
             .bg(rest_bg)
             .when(!self.disabled, |el| {
                 el.hover(move |s| s.bg(hover_bg).text_color(hover_fg))
@@ -271,9 +274,7 @@ impl RenderOnce for GridCellButton {
             .text_size(text_size)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rest_fg)
-            .when_some(self.tooltip, |el, tip| {
-                el.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-            })
+            .when_some(self.tooltip, |el, tip| el.grid_tooltip(tip))
             .when_some(
                 (!self.disabled).then_some(self.on_click).flatten(),
                 |el, handler| el.on_click(move |ev, window, cx| handler(ev, window, cx)),

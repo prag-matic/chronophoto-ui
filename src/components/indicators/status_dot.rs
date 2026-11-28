@@ -1,10 +1,9 @@
 //! Circular or square status indicator dot primitive with optional non-color text/tooltip cue.
 
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
-use crate::components::shared::resolve_mono_font;
+use crate::components::shared::{GridTooltipExt as _, resolve_mono_font};
 use crate::theme::ChronoAppExt;
 
 /// Square or circular status indicator mark with optional text label and tooltip.
@@ -90,9 +89,7 @@ impl RenderOnce for GridStatusDot {
             .flex()
             .items_center()
             .gap_1p5()
-            .when_some(self.tooltip, |el, tip| {
-                el.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-            })
+            .when_some(self.tooltip, |el, tip| el.grid_tooltip(tip))
             .child(dot)
             .when_some(self.label, |el, text| {
                 el.child(

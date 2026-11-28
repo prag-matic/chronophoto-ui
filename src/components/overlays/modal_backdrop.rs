@@ -70,7 +70,7 @@ impl ModalBackdrop {
 
     /// Registers a callback invoked when the user clicks the scrim or presses `Escape`.
     pub fn on_close(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_close = Some(Box::new(handler));
+        self.on_close = Some(Rc::new(handler));
         self
     }
 }
@@ -83,8 +83,7 @@ impl RenderOnce for ModalBackdrop {
             focus_handle.focus(window, cx);
         }
 
-        type SharedCloseFn = Rc<dyn Fn(&mut Window, &mut App)>;
-        let close_cb: Option<SharedCloseFn> = self.on_close.map(Rc::from);
+        let close_cb = self.on_close;
         let escape_close = close_cb.clone();
         let trap_id = (self.id.clone(), "trap");
 

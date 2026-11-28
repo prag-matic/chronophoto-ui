@@ -1,12 +1,11 @@
 //! Compact `30px` `LABEL | INPUT | TRAILING` form row.
 
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
 use super::input_box::GridInputBox;
-use crate::components::shared::resolve_mono_font;
+use crate::components::shared::{GridTooltipExt as _, resolve_mono_font};
 use crate::theme::ChronoAppExt;
 
 /// Compact `30px` `LABEL | INPUT | TRAILING` form row with `1px` `chrome_border` framing.
@@ -141,7 +140,7 @@ impl RenderOnce for GridCompactInputRow {
                         .text_size(text_size)
                         .text_color(palette.danger.hsla())
                         .truncate()
-                        .tooltip(move |window, cx| Tooltip::new(err_tip.clone()).build(window, cx))
+                        .grid_tooltip(err_tip)
                         .child(err),
                 )
                 .into_any_element()
