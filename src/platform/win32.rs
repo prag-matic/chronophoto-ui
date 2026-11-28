@@ -6,11 +6,14 @@ use std::thread::JoinHandle;
 
 use gpui_kit::{Window, WindowAppearance, WindowBackgroundAppearance};
 
+use super::high_contrast::{
+    Win32SysColors, colorref_to_rgba_hex, synthesize_high_contrast_palette,
+};
 use super::probe::{
     MIN_MICA_WINDOWS_BUILD, MicaFallbackReason, MicaProbeInputs, evaluate_mica_availability,
     is_direct_composition_disabled_value, listener_class_name, parse_apps_use_light_theme,
 };
-use crate::palette::{PaletteTone, ThemeBackdrop};
+use crate::palette::{PaletteTone, ThemeBackdrop, ThemePalette};
 
 const PERSONALIZE_SUBKEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\0";
@@ -69,6 +72,43 @@ fn is_high_contrast_active() -> bool {
         )
     };
     ok != 0 && (hc.dwFlags & HCF_HIGHCONTRASTON) != 0
+}
+
+pub(super) fn high_contrast_palette() -> Option<ThemePalette> {
+    if !is_high_contrast_active() {
+        return None;
+    }
+    use windows_sys::Win32::Graphics::Gdi::{
+        COLOR_BTNFACE, COLOR_BTNTEXT, COLOR_GRAYTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT,
+        COLOR_HOTLIGHT, COLOR_WINDOW, COLOR_WINDOWTEXT, GetSysColor, GetSysColorBrush,
+    };
+
+    // SAFETY: `GetSysColor` returns packed `COLORREF` (`0x00BBGGRR`) values for valid system
+    // indices, and `GetSysColorBrush` returns a read-only system brush (never passed to
+    // `DeleteObject`) that is null only when `COLOR_GRAYTEXT` disabled rendering is absent.
+    let (window, window_text, btn_face, btn_text, highlight, highlight_text, hotlight, gray_text) = unsafe {
+        (
+            GetSysColor(COLOR_WINDOW),
+            GetSysColor(COLOR_WINDOWTEXT),
+            GetSysColor(COLOR_BTNFACE),
+            GetSysColor(COLOR_BTNTEXT),
+            GetSysColor(COLOR_HIGHLIGHT),
+            GetSysColor(COLOR_HIGHLIGHTTEXT),
+            GetSysColor(COLOR_HOTLIGHT),
+            (!GetSysColorBrush(COLOR_GRAYTEXT).is_null()).then(|| GetSysColor(COLOR_GRAYTEXT)),
+        )
+    };
+
+    Some(synthesize_high_contrast_palette(Win32SysColors {
+        window: colorref_to_rgba_hex(window),
+        window_text: colorref_to_rgba_hex(window_text),
+        btn_face: colorref_to_rgba_hex(btn_face),
+        btn_text: colorref_to_rgba_hex(btn_text),
+        highlight: colorref_to_rgba_hex(highlight),
+        highlight_text: colorref_to_rgba_hex(highlight_text),
+        hotlight: colorref_to_rgba_hex(hotlight),
+        gray_text: gray_text.map(colorref_to_rgba_hex),
+    }))
 }
 
 fn read_personalize_dword(value_name: &str) -> Option<u32> {
@@ -342,6 +382,7 @@ where
             };
 
             let mut reg_watch_active = arm_reg_watch(hkey, reg_event);
+            let mut quit = false;
 
             if reg_watch_active {
                 let handles = [reg_event];
@@ -366,7 +407,6 @@ where
                             break;
                         }
                     } else if wait == WAIT_OBJECT_0 + handles.len() as u32 {
-                        let mut quit = false;
                         while unsafe {
                             PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_REMOVE)
                         } != 0
@@ -387,7 +427,11 @@ where
                         break;
                     }
                 }
-            } else if !hwnd.is_null() {
+            }
+            // Fall through to window message pumping whenever registry watch was unavailable
+            // or failed to re-arm so `WM_SYSCOLORCHANGE | WM_THEMECHANGED | WM_SETTINGCHANGE`
+            // notifications still reach `mica_pref_wnd_proc`.
+            if !quit && !reg_watch_active && !hwnd.is_null() {
                 while unsafe { GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) } > 0 {
                     unsafe {
                         TranslateMessage(&msg);

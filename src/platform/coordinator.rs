@@ -4,8 +4,8 @@ use gpui_kit::{App, Subscription, Window, WindowAppearance};
 
 use super::imp;
 use super::probe::MicaFallbackReason;
-use crate::palette::{PaletteTone, ThemeBackdrop, ThemeBadge, ThemeCatalog, ThemePalette};
-use crate::theme::apply_theme_with_accent;
+use crate::palette::{PaletteTone, RgbaHex, ThemeBackdrop, ThemeBadge, ThemeCatalog, ThemePalette};
+use crate::theme::apply_palette;
 
 /// RAII handle for a background Mica preference listener thread.
 ///
@@ -40,6 +40,12 @@ pub fn initial_os_appearance() -> WindowAppearance {
 /// Checks whether native Windows 11 Mica translucency is currently available.
 pub fn mica_availability() -> Result<(), MicaFallbackReason> {
     imp::mica_availability()
+}
+
+/// Synthesizes a live [`ThemePalette`] from Win32 `GetSysColor` when OS High Contrast
+/// (`HCF_HIGHCONTRASTON`) is active, or returns `None` otherwise.
+pub fn high_contrast_palette() -> Option<ThemePalette> {
+    imp::high_contrast_palette()
 }
 
 /// Applies the requested window backdrop (`Opaque`, `Mica`, or `MicaAlt`) and
@@ -115,6 +121,21 @@ fn apply_palette_to_all_windows(
     any_failed
 }
 
+fn resolve_effective_palette(
+    hc_override: Option<ThemePalette>,
+    theme_id: &str,
+    accent_override: Option<&str>,
+    os_appearance: WindowAppearance,
+    mica_available: bool,
+) -> ThemePalette {
+    if let Some(hc) = hc_override {
+        return hc
+            .with_backdrop(ThemeBackdrop::Opaque)
+            .with_shadow(RgbaHex::rgba(0x00000000));
+    }
+    ThemeCatalog::new().resolve_palette(theme_id, accent_override, os_appearance, mica_available)
+}
+
 fn sync_theme_and_backdrops_inner(
     theme_id: &str,
     accent_override: Option<&str>,
@@ -130,13 +151,25 @@ fn sync_theme_and_backdrops_inner(
             .unwrap_or_else(initial_os_appearance)
     };
 
-    let mica_available = mica_availability().is_ok();
-    let mut palette =
-        apply_theme_with_accent(theme_id, accent_override, os_appearance, mica_available, cx);
+    let hc_override = high_contrast_palette();
+    let mica_available = hc_override.is_none() && mica_availability().is_ok();
+    let mut palette = apply_palette(
+        resolve_effective_palette(
+            hc_override,
+            theme_id,
+            accent_override,
+            os_appearance,
+            mica_available,
+        ),
+        cx,
+    );
 
     let any_failed = apply_palette_to_all_windows(palette, &mut current_window, cx);
     if any_failed && palette.backdrop != ThemeBackdrop::Opaque {
-        palette = apply_theme_with_accent(theme_id, accent_override, os_appearance, false, cx);
+        palette = apply_palette(
+            resolve_effective_palette(None, theme_id, accent_override, os_appearance, false),
+            cx,
+        );
         let _ = apply_palette_to_all_windows(palette, &mut current_window, cx);
     }
 
@@ -176,7 +209,7 @@ where
         };
         let palette =
             sync_theme_and_backdrops_in_window(&theme_id, accent_override.as_deref(), window, cx);
-        if is_forced_mica_polarity(&theme_id) {
+        if is_forced_mica_polarity(&theme_id) && palette.backdrop != ThemeBackdrop::Opaque {
             let is_dark = palette.tone == PaletteTone::Dark;
             window.defer(cx, move |window, cx| {
                 assert_window_dark_mode(window, is_dark);
@@ -227,5 +260,34 @@ mod tests {
         let handle2 = spawn_mica_preference_listener(|| {});
         drop(handle1);
         drop(handle2);
+    }
+
+    #[test]
+    fn high_contrast_override_forces_opaque_clears_shadow_and_suppresses_accent_override() {
+        let mut simulated_hc =
+            crate::platform::synthesize_high_contrast_palette(crate::platform::Win32SysColors {
+                window: RgbaHex::rgb(0x000000),
+                window_text: RgbaHex::rgb(0xFFFFFF),
+                btn_face: RgbaHex::rgb(0x000000),
+                btn_text: RgbaHex::rgb(0xFFFFFF),
+                highlight: RgbaHex::rgb(0x1AEBFF),
+                highlight_text: RgbaHex::rgb(0x000000),
+                hotlight: RgbaHex::rgb(0xFFFF00),
+                gray_text: Some(RgbaHex::rgb(0x3FF23F)),
+            });
+        simulated_hc.backdrop = ThemeBackdrop::Mica;
+        simulated_hc.shadow = RgbaHex::rgba(0x00000080);
+
+        let resolved = resolve_effective_palette(
+            Some(simulated_hc),
+            "mica-system",
+            Some("crimson"),
+            WindowAppearance::Light,
+            true,
+        );
+        assert_eq!(resolved.backdrop, ThemeBackdrop::Opaque);
+        assert_eq!(resolved.shadow, RgbaHex::rgba(0x00000000));
+        assert_eq!(resolved.accent, RgbaHex::rgb(0x1AEBFF));
+        assert_eq!(resolved.tone, PaletteTone::Dark);
     }
 }

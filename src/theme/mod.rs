@@ -125,6 +125,17 @@ impl ChronoAppExt for App {
     }
 }
 
+/// Applies an already-resolved [`ThemePalette`] via [`ChronoTheme::apply`],
+/// preserving the active [`ThemeTypography`] and [`DesignTokens`] if already initialized.
+pub fn apply_palette(palette: ThemePalette, cx: &mut App) -> ThemePalette {
+    let typography = cx
+        .try_global::<ChronoTheme>()
+        .map(|c| c.typography.clone())
+        .unwrap_or_default();
+    ChronoTheme::apply(palette, typography, cx);
+    palette
+}
+
 /// Resolves `id` against a caller-supplied [`ThemeCatalog`] with an optional accent override
 /// and applies it via [`ChronoTheme::apply`].
 ///
@@ -138,12 +149,7 @@ pub fn apply_theme_with_catalog(
     cx: &mut App,
 ) -> ThemePalette {
     let palette = catalog.resolve_palette(id, accent_override, os_appearance, mica_available);
-    let typography = cx
-        .try_global::<ChronoTheme>()
-        .map(|c| c.typography.clone())
-        .unwrap_or_default();
-    ChronoTheme::apply(palette, typography, cx);
-    palette
+    apply_palette(palette, cx)
 }
 
 /// Resolves `id` with an optional accent override and applies it via [`ChronoTheme::apply`].

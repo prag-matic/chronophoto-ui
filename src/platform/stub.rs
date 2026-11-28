@@ -3,7 +3,7 @@
 use gpui_kit::{Window, WindowAppearance, WindowBackgroundAppearance};
 
 use super::probe::{MicaFallbackReason, parse_apps_use_light_theme};
-use crate::palette::{PaletteTone, ThemeBackdrop};
+use crate::palette::{PaletteTone, ThemeBackdrop, ThemePalette};
 
 pub(super) struct ListenerInner;
 
@@ -17,6 +17,10 @@ pub(super) fn initial_os_appearance() -> WindowAppearance {
 
 pub(super) fn mica_availability() -> Result<(), MicaFallbackReason> {
     Err(MicaFallbackReason::UnsupportedOs)
+}
+
+pub(super) fn high_contrast_palette() -> Option<ThemePalette> {
+    None
 }
 
 pub(super) fn apply_window_backdrop(

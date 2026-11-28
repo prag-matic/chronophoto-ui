@@ -57,7 +57,7 @@ If you created a new category:
 
 ## 3. Extending Designs (Palettes & Tokens)
 
-- **New built-in palettes:** Add a preset file or entry under `src/palette/presets/` and include it in `BUILTIN_OPAQUE_THEMES` / `BUILTIN_THEME_PRESETS`. The contrast tests in `src/palette/presets/mod.rs` automatically enforce WCAG `>= 4.5:1` / `>= 3.0:1` bounds.
+- **New built-in palettes:** Add a preset file or entry under `src/palette/presets/` and include it in `BUILTIN_OPAQUE_THEMES` / `BUILTIN_THEME_PRESETS`. The contrast tests in `src/palette/presets/wcag_tests.rs` automatically enforce WCAG `>= 4.5:1` / `>= 3.0:1` bounds.
 - **Per-app palettes & accents without modifying the library:** Use `ThemeCatalog::new().with_palettes(...).with_presets(...).with_accents(...)` with `apply_theme_with_catalog(...)`.
 - **Density / geometry variants:** Pass `DesignTokens::COMPACT` or a custom `DesignTokens` struct to `ChronoTheme::apply_with_tokens(...)`.
 

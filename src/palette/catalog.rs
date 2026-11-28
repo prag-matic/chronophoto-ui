@@ -152,10 +152,20 @@ mod tests {
 
     #[test]
     fn builtin_presets_and_catalog_resolve_correctly() {
-        assert_eq!(BUILTIN_THEME_PRESETS.len(), 8);
+        assert_eq!(BUILTIN_THEME_PRESETS.len(), 10);
         assert_eq!(ACCENT_PRESETS.len(), 5);
         assert_eq!(find_theme_preset("cyanotype").name, "Blueprint Cyanotype");
+        assert_eq!(find_theme_preset("hc-dark").name, "High Contrast Dark");
+        assert_eq!(find_theme_preset("hc-light").name, "High Contrast Light");
         assert_eq!(find_theme_preset("nonexistent").id, CHRONOPHOTOGRAPHIC.id);
+        assert_eq!(
+            resolve_palette("hc-dark", None, WindowAppearance::Dark, false).id,
+            "hc-dark"
+        );
+        assert_eq!(
+            resolve_palette("hc-light", None, WindowAppearance::Light, false).id,
+            "hc-light"
+        );
         assert_eq!(
             resolve_palette("mica-system", None, WindowAppearance::Dark, true),
             MICA_DARK

@@ -72,6 +72,27 @@ const fn luminance_approx(rgb: u32) -> u32 {
     ((2126 * r + 7152 * g + 722 * b) / 10_000) as u32
 }
 
+/// Worst-case mid-gray desktop backdrop (`#4D4D4D`) used to bound dark Mica translucency.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) const WORST_CASE_DARK_MICA_BACKDROP: u32 = 0x4D4D4D;
+
+/// Worst-case mid-gray desktop backdrop (`#6D6D6D`) used to bound light Mica translucency
+/// and calibrate `PaletteTone::Light` accent overrides when `chrome_elevated.a() < 255`.
+pub(crate) const WORST_CASE_LIGHT_MICA_BACKDROP: u32 = 0x6D6D6D;
+
+/// Composites `fg` over an opaque `0xRRGGBB` background at compile time.
+pub(crate) const fn composite_over_rgb_const(fg: RgbaHex, bg_rgb: u32) -> u32 {
+    let alpha = fg.a() as u32;
+    let inv = 255 - alpha;
+    let bg_r = (bg_rgb >> 16) & 0xFF;
+    let bg_g = (bg_rgb >> 8) & 0xFF;
+    let bg_b = bg_rgb & 0xFF;
+    let r = (fg.r() as u32 * alpha + bg_r * inv + 127) / 255;
+    let g = (fg.g() as u32 * alpha + bg_g * inv + 127) / 255;
+    let b = (fg.b() as u32 * alpha + bg_b * inv + 127) / 255;
+    (r << 16) | (g << 8) | b
+}
+
 pub(crate) const fn darken_for_contrast_const(fg_rgb: u32, bg_rgb: u32, min_tenths: u32) -> u32 {
     let mut r = (fg_rgb >> 16) & 0xFF;
     let mut g = (fg_rgb >> 8) & 0xFF;

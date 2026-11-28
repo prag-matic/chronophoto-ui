@@ -37,7 +37,7 @@ pub const CHRONOPHOTOGRAPHIC: ThemePalette = ThemePalette {
     success: RgbaHex::rgb(0x22C55E),
     warning: RgbaHex::rgb(0xF59E0B),
     warning_foreground: RgbaHex::rgb(0x141311),
-    danger: RgbaHex::rgb(0xEF4444),
+    danger: RgbaHex::rgb(0xF87171),
     danger_foreground: RgbaHex::rgb(0x141311),
     disabled_bg: RgbaHex::rgb(0x181714),
     disabled_text: RgbaHex::rgb(0x6B675F),

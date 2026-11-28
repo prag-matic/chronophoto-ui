@@ -1,6 +1,8 @@
 //! `const fn` customization helpers for [`ThemePalette`].
 
-use super::color::{RgbaHex, darken_for_contrast_const};
+use super::color::{
+    RgbaHex, WORST_CASE_LIGHT_MICA_BACKDROP, composite_over_rgb_const, darken_for_contrast_const,
+};
 use super::types::{AccentPreset, PaletteTone, ThemeBackdrop, ThemePalette};
 
 macro_rules! palette_role_setters {
@@ -113,7 +115,11 @@ impl ThemePalette {
                 let ref_bg = if self.chrome_elevated.a() == 255 {
                     self.chrome_elevated.rgb_u32()
                 } else {
-                    0xD8D8D8
+                    // Calibrate translucent light glass accents against the worst-case mid-gray
+                    // DWM Mica backdrop rather than assuming a pure-white surface.
+                    let worst_chrome =
+                        composite_over_rgb_const(self.chrome_bg, WORST_CASE_LIGHT_MICA_BACKDROP);
+                    composite_over_rgb_const(self.chrome_elevated, worst_chrome)
                 };
                 let accent = darken_for_contrast_const(preset.accent, ref_bg, 46);
                 let hover = darken_for_contrast_const(preset.accent_hover, ref_bg, 52);

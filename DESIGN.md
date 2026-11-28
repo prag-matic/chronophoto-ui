@@ -30,7 +30,7 @@ colors:
   success: "#22c55e"
   warning: "#f59e0b"
   warning-foreground: "#141311"
-  danger: "#ef4444"
+  danger: "#f87171"
   danger-foreground: "#141311"
   disabled-bg: "#181714"
   disabled-text: "#6b675f"

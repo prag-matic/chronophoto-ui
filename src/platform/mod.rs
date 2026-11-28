@@ -7,6 +7,7 @@
 //! as safe opaque stubs.
 
 pub mod coordinator;
+pub mod high_contrast;
 pub mod probe;
 
 #[cfg(not(all(target_os = "windows", feature = "mica")))]
@@ -20,4 +21,5 @@ use stub as imp;
 use win32 as imp;
 
 pub use coordinator::*;
+pub use high_contrast::*;
 pub use probe::*;

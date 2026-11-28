@@ -2,27 +2,34 @@
 
 pub mod accents;
 pub mod dark;
+pub mod high_contrast;
 pub mod light;
 pub mod mica;
 
+#[cfg(test)]
+mod wcag_tests;
+
 pub use accents::*;
 pub use dark::*;
+pub use high_contrast::*;
 pub use light::*;
 pub use mica::*;
 
 use super::types::{ThemeBadge, ThemePalette, ThemePreset};
 
-/// Ordered list of the 5 built-in opaque theme palettes.
-pub const BUILTIN_OPAQUE_THEMES: [ThemePalette; 5] = [
+/// Ordered list of the 7 built-in opaque theme palettes.
+pub const BUILTIN_OPAQUE_THEMES: [ThemePalette; 7] = [
     CHRONOPHOTOGRAPHIC,
     BLUEPRINT_CYANOTYPE,
     PHOSPHOR_AMBER,
     NORDIC_FROST,
     ARCHIVAL_PAPER,
+    HIGH_CONTRAST_DARK,
+    HIGH_CONTRAST_LIGHT,
 ];
 
-/// Ordered catalog of all 8 built-in theme presets.
-pub const BUILTIN_THEME_PRESETS: [ThemePreset; 8] = [
+/// Ordered catalog of all 10 built-in theme presets.
+pub const BUILTIN_THEME_PRESETS: [ThemePreset; 10] = [
     ThemePreset {
         id: CHRONOPHOTOGRAPHIC.id,
         name: CHRONOPHOTOGRAPHIC.name,
@@ -60,7 +67,23 @@ pub const BUILTIN_THEME_PRESETS: [ThemePreset; 8] = [
         name: ARCHIVAL_PAPER.name,
         description: ARCHIVAL_PAPER.description,
         badge: ThemeBadge::Light,
-        swatches: [0xECE8DF, 0xF7F5F0, 0xB85208],
+        swatches: [0xECE8DF, 0xF7F5F0, 0x9E4404],
+        is_mica: false,
+    },
+    ThemePreset {
+        id: HIGH_CONTRAST_DARK.id,
+        name: HIGH_CONTRAST_DARK.name,
+        description: HIGH_CONTRAST_DARK.description,
+        badge: ThemeBadge::Dark,
+        swatches: [0x000000, 0x0A0A0A, 0x70E5FF],
+        is_mica: false,
+    },
+    ThemePreset {
+        id: HIGH_CONTRAST_LIGHT.id,
+        name: HIGH_CONTRAST_LIGHT.name,
+        description: HIGH_CONTRAST_LIGHT.description,
+        badge: ThemeBadge::Light,
+        swatches: [0xFFFFFF, 0xF5F5F5, 0x003D99],
         is_mica: false,
     },
     ThemePreset {
@@ -84,106 +107,19 @@ pub const BUILTIN_THEME_PRESETS: [ThemePreset; 8] = [
         name: MICA_LIGHT.name,
         description: MICA_LIGHT.description,
         badge: ThemeBadge::Light,
-        swatches: [0xEAEAEA, 0xF7F7F7, 0xB85208],
+        swatches: [0xEAEAEA, 0xF7F7F7, 0x8E3B03],
         is_mica: true,
     },
 ];
 
 #[cfg(test)]
 mod tests {
+    use super::wcag_tests::assert_palette_wcag;
     use super::*;
-    use crate::palette::color::{RgbaHex, composite_over, contrast_ratio};
-
-    fn assert_palette_wcag(p: &ThemePalette, label: &str) {
-        for (name, fg, bg, min) in [
-            ("chrome_text/chrome_bg", p.chrome_text, p.chrome_bg, 4.5),
-            ("surface_text/surface_bg", p.surface_text, p.surface_bg, 4.5),
-            ("accent_fg/accent", p.accent_foreground, p.accent, 4.5),
-            (
-                "accent_fg/accent_hover",
-                p.accent_foreground,
-                p.accent_hover,
-                4.5,
-            ),
-            (
-                "accent_fg/accent_active",
-                p.accent_foreground,
-                p.accent_active,
-                4.5,
-            ),
-            ("danger_fg/danger", p.danger_foreground, p.danger, 4.5),
-            ("warning_fg/warning", p.warning_foreground, p.warning, 4.5),
-            (
-                "chrome_text/chrome_hover",
-                p.chrome_text,
-                p.chrome_hover,
-                4.5,
-            ),
-            ("accent/chrome_elevated", p.accent, p.chrome_elevated, 4.5),
-            ("success/chrome_elevated", p.success, p.chrome_elevated, 4.5),
-            ("warning/chrome_elevated", p.warning, p.chrome_elevated, 4.5),
-            ("danger/chrome_elevated", p.danger, p.chrome_elevated, 4.5),
-            ("info/surface_bg", p.info, p.surface_bg, 4.5),
-            ("chrome_muted/chrome_bg", p.chrome_muted, p.chrome_bg, 3.0),
-            (
-                "surface_muted/surface_bg",
-                p.surface_muted,
-                p.surface_bg,
-                3.0,
-            ),
-            ("focus_ring/chrome_bg", p.focus_ring, p.chrome_bg, 3.0),
-            (
-                "focus_ring/chrome_elevated",
-                p.focus_ring,
-                p.chrome_elevated,
-                3.0,
-            ),
-            ("focus_ring/surface_bg", p.focus_ring, p.surface_bg, 3.0),
-        ] {
-            let ratio = contrast_ratio(fg, bg);
-            assert!(ratio >= min, "{label}: {name} contrast {ratio:.2} < {min}");
-        }
-        for (tone_name, hue) in [
-            ("alert_danger", p.danger),
-            ("alert_warning", p.warning),
-            ("alert_success", p.success),
-            ("alert_accent", p.accent),
-        ] {
-            let tint = RgbaHex::rgba((hue.0 & 0xFFFF_FF00) | 36);
-            let tinted_bg = composite_over(tint, p.surface_bg);
-            let ratio = contrast_ratio(hue, tinted_bg);
-            assert!(
-                ratio >= 3.0,
-                "{label}: {tone_name} icon on tinted surface {ratio:.2} < 3.0"
-            );
-            let hover_overlay = RgbaHex::rgba((hue.0 & 0xFFFF_FF00) | 46);
-            let hover_bg = composite_over(hover_overlay, tinted_bg);
-            let btn_ratio = contrast_ratio(p.surface_text, hover_bg);
-            assert!(
-                btn_ratio >= 4.5,
-                "{label}: {tone_name} action text on hover bg {btn_ratio:.2} < 4.5"
-            );
-        }
-    }
+    use crate::palette::color::{RgbaHex, contrast_ratio};
 
     #[test]
-    fn wcag_contrast_passes_for_all_opaque_themes_and_fallbacks() {
-        let palettes = [
-            CHRONOPHOTOGRAPHIC,
-            BLUEPRINT_CYANOTYPE,
-            PHOSPHOR_AMBER,
-            NORDIC_FROST,
-            ARCHIVAL_PAPER,
-            MICA_DARK_FALLBACK,
-            MICA_LIGHT_FALLBACK,
-        ];
-        for p in palettes {
-            assert_palette_wcag(&p, p.id);
-        }
-    }
-
-    #[test]
-    fn wcag_contrast_passes_for_all_accent_presets() {
+    fn wcag_contrast_passes_for_all_accent_presets_on_standard_opaque_themes() {
         let base_palettes = [
             CHRONOPHOTOGRAPHIC,
             BLUEPRINT_CYANOTYPE,
@@ -212,7 +148,7 @@ mod tests {
             }
             for base in base_palettes {
                 let themed = base.with_accent(preset);
-                assert_palette_wcag(&themed, &format!("{}+{}", base.id, preset.id));
+                assert_palette_wcag(&themed, &format!("{}+{}", base.id, preset.id), 4.5);
             }
         }
     }
@@ -253,15 +189,10 @@ mod tests {
             );
         }
 
-        for opaque in [
-            CHRONOPHOTOGRAPHIC,
-            BLUEPRINT_CYANOTYPE,
-            PHOSPHOR_AMBER,
-            NORDIC_FROST,
-            ARCHIVAL_PAPER,
-            MICA_DARK_FALLBACK,
-            MICA_LIGHT_FALLBACK,
-        ] {
+        for opaque in BUILTIN_OPAQUE_THEMES
+            .into_iter()
+            .chain([MICA_DARK_FALLBACK, MICA_LIGHT_FALLBACK])
+        {
             for (field, color) in [
                 ("titlebar_bg", opaque.titlebar_bg),
                 ("chrome_bg", opaque.chrome_bg),
