@@ -5,12 +5,16 @@
 //! later be promoted directly into `src/components/<category>/<element>.rs`
 //! with minimal or zero import edits.
 
+pub use crate::a11y::{
+    A11yExt, A11yNode, Announcement, Announcer, AnnouncerHost, Live, LiveRegion,
+};
 pub use crate::components::shared::{
     AlertTone, BadgeTone, CellBorder, ClickHandler, CloseHandler, DoubleClickHandler, GridTone,
     MouseDownHandler, NavRowTone, SashResetHandler, SashStepHandler, resolve_mono_font,
     resolve_sans_font,
 };
 pub use crate::palette::{PaletteTone, RgbaHex, ThemeBackdrop, ThemePalette};
+pub use crate::root::{ChronoRootPlugin, init};
 pub use crate::theme::{
     ChronoAppExt, ChronoTheme, ThemeTypography, apply_theme, apply_theme_with_accent,
     apply_theme_with_catalog,

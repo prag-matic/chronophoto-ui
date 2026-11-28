@@ -13,6 +13,9 @@ pub(super) fn sync_gpui_kit_theme(
     tokens: DesignTokens,
     cx: &mut App,
 ) {
+    if !cx.has_global::<gpui_kit::component::ThemeRegistry>() {
+        gpui_kit::init(cx);
+    }
     let mode = match palette.tone {
         PaletteTone::Dark => ThemeMode::Dark,
         PaletteTone::Light => ThemeMode::Light,
