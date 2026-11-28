@@ -94,7 +94,7 @@ impl GridTone {
     }
 }
 
-/// Which vertical `1px` cell dividers to draw on a [`crate::components::GridCellButton`].
+/// Which vertical `1px` cell dividers to draw on a [`crate::components::actions::GridCellButton`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CellBorder {
     /// No vertical dividers.
@@ -120,7 +120,7 @@ impl CellBorder {
     }
 }
 
-/// Semantic emphasis for a stamped monospace [`crate::components::GridBadge`].
+/// Semantic emphasis for a stamped monospace [`crate::components::indicators::GridBadge`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BadgeTone {
     /// Standard neutral badge (`chrome_text` on `chrome_elevated`, `chrome_border`).
@@ -128,7 +128,7 @@ pub enum BadgeTone {
     Neutral,
     /// Muted metadata badge (`chrome_muted` on `chrome_elevated`, `chrome_border`).
     Muted,
-    /// Active / highlighted badge (`accent` ink on `chrome_elevated`, `chrome_border`).
+    /// Active / highlighted badge (`accent` ink and border).
     Accent,
     /// Verified / completed badge (`success` ink and border).
     Success,
@@ -140,7 +140,8 @@ impl BadgeTone {
     /// Returns the border color for this badge tone.
     pub fn border_color(self, palette: &ThemePalette) -> Hsla {
         match self {
-            Self::Neutral | Self::Muted | Self::Accent => palette.chrome_border.hsla(),
+            Self::Neutral | Self::Muted => palette.chrome_border.hsla(),
+            Self::Accent => palette.accent.hsla(),
             Self::Success => palette.success.hsla(),
             Self::Danger => palette.danger.hsla(),
         }
@@ -166,7 +167,7 @@ impl BadgeTone {
     }
 }
 
-/// Surface polarity for a vertical navigation row in [`crate::components::GridNavRow`].
+/// Surface polarity for a vertical navigation row in [`crate::components::navigation::GridNavRow`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum NavRowTone {
     /// Chrome rail (`chrome_elevated` selected and hovered).
@@ -187,14 +188,39 @@ impl NavRowTone {
 
     /// Returns the background fill when the navigation row is hovered.
     pub fn hover_bg(self, palette: &ThemePalette) -> Hsla {
-        match self {
-            Self::Chrome => palette.chrome_elevated.hsla(),
-            Self::SurfaceSelection => palette.surface_hover.hsla(),
+        palette.surface_hover.hsla()
+    }
+
+    /// Returns the foreground text color for this navigation tone and selection state.
+    pub fn text_color(self, palette: &ThemePalette, selected: bool) -> Hsla {
+        match (self, selected) {
+            (Self::Chrome, true) => palette.chrome_text.hsla(),
+            (Self::Chrome, false) => palette.chrome_muted.hsla(),
+            (Self::SurfaceSelection, true) => palette.surface_text.hsla(),
+            (Self::SurfaceSelection, false) => palette.surface_muted.hsla(),
+        }
+    }
+
+    /// Returns the muted icon color for unselected rows of this navigation tone.
+    pub fn muted_icon_color(self, palette: &ThemePalette) -> Hsla {
+        if matches!(self, Self::Chrome) {
+            palette.chrome_muted.hsla()
+        } else {
+            palette.surface_muted.hsla()
+        }
+    }
+
+    /// Returns the row divider border color for this navigation tone.
+    pub fn border_color(self, palette: &ThemePalette) -> Hsla {
+        if matches!(self, Self::Chrome) {
+            palette.chrome_border.hsla()
+        } else {
+            palette.surface_border.hsla()
         }
     }
 }
 
-/// Semantic emphasis for an [`crate::components::AlertBanner`] strip.
+/// Semantic emphasis for an [`crate::components::indicators::AlertBanner`] strip.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AlertTone {
     /// Error / failure diagnostic strip (`danger`).
@@ -225,6 +251,16 @@ impl AlertTone {
         }
     }
 
+    /// Returns the resting background fill for an action cell inside this alert strip.
+    pub fn action_rest_bg(self, palette: &ThemePalette) -> Hsla {
+        self.accent_color(palette).opacity(0.08)
+    }
+
+    /// Returns the hovered background fill for an action cell inside this alert strip.
+    pub fn action_hover_bg(self, palette: &ThemePalette) -> Hsla {
+        self.accent_color(palette).opacity(0.18)
+    }
+
     /// Returns the default Lucide icon for this alert tone.
     pub const fn default_icon(self) -> IconName {
         match self {
@@ -232,46 +268,5 @@ impl AlertTone {
             Self::Success => IconName::CircleCheck,
             Self::Accent => IconName::Info,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::palette::CHRONOPHOTOGRAPHIC;
-
-    #[test]
-    fn grid_tone_maps_neutral_palette_roles() {
-        let p = &CHRONOPHOTOGRAPHIC;
-        assert_eq!(GridTone::Surface.border_color(p), p.surface_border.hsla());
-        assert_eq!(GridTone::Surface.rest_bg(p), p.surface_header_bg.hsla());
-        assert_eq!(GridTone::Surface.rest_fg(p), p.surface_text.hsla());
-        assert_eq!(GridTone::Chrome.border_color(p), p.chrome_border.hsla());
-        assert_eq!(GridTone::Chrome.rest_bg(p), p.chrome_elevated.hsla());
-        assert_eq!(GridTone::Chrome.rest_fg(p), p.chrome_text.hsla());
-        assert_eq!(GridTone::Primary.rest_bg(p), p.accent.hsla());
-        assert_eq!(GridTone::Primary.hover_bg(p), p.accent_hover.hsla());
-        assert_eq!(GridTone::Danger.rest_fg(p), p.danger.hsla());
-        assert_eq!(GridTone::Danger.hover_fg(p), p.danger_foreground.hsla());
-    }
-
-    #[test]
-    fn cell_border_flags_match_variants() {
-        assert!(!CellBorder::None.has_left() && !CellBorder::None.has_right());
-        assert!(CellBorder::Left.has_left() && !CellBorder::Left.has_right());
-        assert!(!CellBorder::Right.has_left() && CellBorder::Right.has_right());
-        assert!(CellBorder::Both.has_left() && CellBorder::Both.has_right());
-    }
-
-    #[test]
-    fn badge_and_alert_tones_map_semantic_colors() {
-        let p = &CHRONOPHOTOGRAPHIC;
-        assert_eq!(BadgeTone::Success.text_color(p), p.success.hsla());
-        assert_eq!(BadgeTone::Danger.border_color(p), p.danger.hsla());
-        assert_eq!(BadgeTone::Accent.text_color(p), p.accent.hsla());
-
-        assert_eq!(AlertTone::Danger.surface_bg(p), p.danger_surface());
-        assert_eq!(AlertTone::Success.accent_color(p), p.success.hsla());
-        assert_eq!(AlertTone::Accent.accent_color(p), p.accent.hsla());
     }
 }

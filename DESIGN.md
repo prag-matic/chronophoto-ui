@@ -6,6 +6,7 @@ colors:
   titlebar-bg: "#141311"
   chrome-bg: "#141311"
   chrome-elevated: "#1b1a17"
+  chrome-hover: "#24221e"
   chrome-border: "#2a2825"
   chrome-text: "#eae6df"
   chrome-muted: "#9b968d"
@@ -27,9 +28,15 @@ colors:
   accent-foreground: "#141311"
   info: "#3b82f6"
   success: "#22c55e"
+  warning: "#f59e0b"
+  warning-foreground: "#141311"
   danger: "#ef4444"
   danger-foreground: "#141311"
-  focus-ring: "#524e48"
+  disabled-bg: "#181714"
+  disabled-text: "#6b675f"
+  disabled-border: "#252320"
+  focus-ring: "#e58a35"
+  shadow: "#00000080"
 typography:
   display:
     fontSize: "18px"
@@ -62,9 +69,9 @@ typography:
     lineHeight: 1.33
     letterSpacing: "0.02em"
 rounded:
-  badge: "3px"
-  control: "4px"
-  modal: "6px"
+  badge: "0px"
+  control: "0px"
+  modal: "0px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -75,6 +82,8 @@ chrome:
   section-header-height: "28px"
   modal-footer-height: "34px"
   indicator-bar-width: "3px"
+  focus-ring-width: "2px"
+  focus-ring-offset: "0px"
 motion:
   detent-flash-ms: "240ms"
 ---
@@ -88,18 +97,18 @@ motion:
 The system pairs a deep structural chrome ground (`chrome-bg`, `#141311` in the default `Chronophotographic` preset) with a slightly lifted work surface (`surface-bg`, `#1E1D1A`) so dense tabular and telemetry interfaces remain legible without visual fatigue.
 
 - **Tonal separation:** Structural rails, titlebars, inspectors, and modals sit on `chrome-bg`, while primary work surfaces and toolbars sit on `surface-bg`.
-- **Semantic telemetry hues:** Four calibrated hues—Selenium Amber (`accent`), Cyanotype Blue (`info`), Halide Emerald (`success`), and Errata Vermilion (`danger`)—encode live state without decorative clutter.
+- **Semantic telemetry hues:** Calibrated hues—Selenium Amber (`accent`), Cyanotype Blue (`info`), Halide Emerald (`success`), Caution Ochre (`warning`), and Errata Vermilion (`danger`)—encode live state without decorative clutter.
 - **Cross-platform typography:** System UI sans (`".SystemUIFont"`) pairs with platform-probed tabular monospace (`Consolas` on Windows, `Menlo` on macOS, `DejaVu Sans Mono` on Linux).
-- **Sharp instrument corners:** `3px` badges, `4px` controls, `6px` modals, and `0px` square ends on progress tracks and table-grid cells.
+- **Sharp instrument corners:** strict `0px` square geometry across badges, controls, popovers, modals, progress tracks, and table-grid cells.
 
 ## Semantic Palette Roles
 
 `ThemePalette` uses domain- and polarity-neutral roles:
 
-- **Chrome / rail:** `titlebar_bg`, `chrome_bg`, `chrome_elevated`, `chrome_border`, `chrome_text`, `chrome_muted`
+- **Chrome / rail:** `titlebar_bg`, `chrome_bg`, `chrome_elevated`, `chrome_hover`, `chrome_border`, `chrome_text`, `chrome_muted`
 - **Work surface:** `surface_bg`, `surface_header_bg`, `surface_selected`, `surface_hover`, `surface_border`, `surface_text`, `surface_muted`
-- **Controls & overlays:** `input_bg`, `track_bg`, `modal_scrim`, `modal_bg`, `popover_bg`
-- **Semantic & accent:** `accent`, `accent_hover`, `accent_active`, `accent_foreground`, `info`, `success`, `danger`, `danger_foreground`, `focus_ring`
+- **Controls & overlays:** `input_bg`, `track_bg`, `modal_scrim`, `modal_bg`, `popover_bg`, `disabled_bg`, `disabled_text`, `disabled_border`, `shadow`
+- **Semantic & accent:** `accent`, `accent_hover`, `accent_active`, `accent_foreground`, `info`, `success`, `warning`, `warning_foreground`, `danger`, `danger_foreground`, `focus_ring`
 
 ## Windows 11 Mica (Variant C: Unified Translucent Plate)
 

@@ -11,5 +11,6 @@ pub mod components;
 pub mod motion;
 pub mod palette;
 pub mod platform;
+pub mod prelude;
 pub mod theme;
 pub mod tokens;

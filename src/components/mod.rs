@@ -1,28 +1,41 @@
-//! Fluent `RenderOnce` UI primitives, overlays, and sashes for Chronophoto.
+//! Modular `RenderOnce` UI primitives, layouts, forms, navigation, and overlays.
+//!
+//! Each category is gated by an individual Cargo feature (`components-actions`,
+//! `components-indicators`, `components-navigation`, `components-forms`,
+//! `components-layout`, `components-overlays`), all bundled under `components-core`.
 //!
 //! Every component reads [`crate::theme::ChronoTheme`] via `cx.chrono()` inside
 //! [`gpui_kit::RenderOnce::render`], keeping call sites free of manual palette or font arguments.
 
-mod grid;
-mod overlays;
-mod tones;
+pub mod shared;
 
-pub use grid::*;
-pub use overlays::*;
-pub use tones::*;
+#[cfg(feature = "components-actions")]
+pub mod actions;
+#[cfg(feature = "components-forms")]
+pub mod forms;
+#[cfg(feature = "components-indicators")]
+pub mod indicators;
+#[cfg(feature = "components-layout")]
+pub mod layout;
+#[cfg(feature = "components-navigation")]
+pub mod navigation;
+#[cfg(feature = "components-overlays")]
+pub mod overlays;
 
-use gpui_kit::{App, SharedString};
+#[cfg(all(test, feature = "test-support", feature = "components-core"))]
+mod hardening_tests;
 
-use crate::theme::ChronoAppExt;
-
-/// Resolves the active monospace font family from `ChronoTheme` or `gpui_kit::component::Theme`.
-pub(crate) fn resolve_mono_font(cx: &App) -> SharedString {
-    cx.chrono().resolve_mono_font(cx)
-}
-
-#[cfg(all(test, feature = "test-support"))]
+#[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod gpui_tests {
-    use super::*;
+    use super::actions::{GridBoxedButton, GridCellButton};
+    use super::forms::{GridCompactInputRow, GridInputBox};
+    use super::indicators::{
+        AlertBanner, GridBadge, GridProgressTrack, GridSelectionBar, GridStatusDot,
+    };
+    use super::layout::{BrandPlate, GridKvRow, GridSectionHeader, SashAxis, SplitSash};
+    use super::navigation::{GridCheckOptionRow, GridDropdownSurface, GridNavRow};
+    use super::overlays::{GridModalFooter, ModalBackdrop, ModalPlate};
+    use super::shared::{AlertTone, BadgeTone, CellBorder, GridTone, NavRowTone};
     use crate::theme::apply_theme;
     use gpui_kit::assets::{IconName, IconNamed};
     use gpui_kit::component::input::InputState;
@@ -71,8 +84,9 @@ mod gpui_tests {
                         .child(
                             GridSectionHeader::new("SECTION")
                                 .tone(GridTone::Surface)
-                                .trailing(GridBadge::new("3").tone(BadgeTone::Accent)),
+                                .trailing_badge(GridBadge::new("3").tone(BadgeTone::Accent)),
                         )
+                        .child(GridSelectionBar::new(true))
                         .child(
                             GridCellButton::new("btn-custom")
                                 .icon(CustomIcon::Logo)
@@ -97,9 +111,8 @@ mod gpui_tests {
                         .child(GridInputBox::new(&self.input_state))
                         .child(GridCompactInputRow::new("URL", &self.input_state))
                         .child(
-                            GridDropdownSurface::new("dd").child(
-                                GridCheckOptionRow::new("opt-1", "Option 1").selected(true),
-                            ),
+                            GridDropdownSurface::new("dd")
+                                .child(GridCheckOptionRow::new("opt-1", "Option 1").selected(true)),
                         )
                         .child(GridProgressTrack::new().height(px(8.0)))
                         .child(
@@ -121,9 +134,8 @@ mod gpui_tests {
                             ModalPlate::new(px(400.0))
                                 .child(div().child("Body"))
                                 .footer(
-                                    GridModalFooter::new().child(
-                                        GridCellButton::new("ok").label("OK"),
-                                    ),
+                                    GridModalFooter::new()
+                                        .child(GridCellButton::new("ok").label("OK")),
                                 ),
                         ))
                 }
@@ -133,5 +145,152 @@ mod gpui_tests {
         });
 
         let _ = (window, cx);
+    }
+
+    #[gpui_kit::test]
+    fn focus_ring_causes_zero_layout_shift_on_cells_and_neighbors(cx: &mut TestAppContext) {
+        use gpui_kit::base::ElementExt as _;
+        use gpui_kit::{Bounds, Context, FocusHandle, Render, Styled, Window};
+        use std::sync::{Arc, Mutex};
+
+        cx.update(|cx| gpui_kit::init(cx));
+        let focus_first = cx.update(|cx| cx.focus_handle());
+        let captured: Arc<
+            Mutex<(
+                Option<Bounds<gpui_kit::Pixels>>,
+                Option<Bounds<gpui_kit::Pixels>>,
+            )>,
+        > = Arc::default();
+
+        struct RowProbe {
+            focus_first: FocusHandle,
+            captured: Arc<
+                Mutex<(
+                    Option<Bounds<gpui_kit::Pixels>>,
+                    Option<Bounds<gpui_kit::Pixels>>,
+                )>,
+            >,
+        }
+
+        impl Render for RowProbe {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let c1 = self.captured.clone();
+                let c2 = self.captured.clone();
+                div()
+                    .h(px(32.0))
+                    .flex()
+                    .items_center()
+                    .child(
+                        div()
+                            .h_full()
+                            .on_prepaint(move |b, _, _| c1.lock().unwrap().0 = Some(b))
+                            .child(
+                                GridCellButton::new("c1")
+                                    .label("Right")
+                                    .border(CellBorder::Right)
+                                    .track_focus(&self.focus_first),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .h_full()
+                            .on_prepaint(move |b, _, _| c2.lock().unwrap().1 = Some(b))
+                            .child(
+                                GridCellButton::new("c2")
+                                    .label("Both")
+                                    .border(CellBorder::Both),
+                            ),
+                    )
+            }
+        }
+
+        let view = cx.new(|_| RowProbe {
+            focus_first: focus_first.clone(),
+            captured: captured.clone(),
+        });
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            apply_theme("chronophotographic", WindowAppearance::Dark, false, cx);
+            gpui_kit::base::Root::new(view.clone(), window, cx)
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        let unfocused = *captured.lock().unwrap();
+        assert!(unfocused.0.is_some() && unfocused.1.is_some());
+
+        cx.update(|window, cx| {
+            window.activate_window();
+            focus_first.focus(window, cx);
+            window.draw(cx).clear(cx);
+            assert!(!window.last_input_was_keyboard());
+        });
+        cx.simulate_keystrokes("tab");
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            assert!(window.last_input_was_keyboard());
+        });
+        let focused = *captured.lock().unwrap();
+        assert_eq!(focused, unfocused);
+    }
+
+    #[gpui_kit::test]
+    fn alert_banner_height_matches_with_and_without_actions(cx: &mut TestAppContext) {
+        use gpui_kit::base::ElementExt as _;
+        use gpui_kit::{Bounds, Context, Render, Styled, Window};
+        use std::sync::{Arc, Mutex};
+
+        type BoundsPair = Arc<
+            Mutex<(
+                Option<Bounds<gpui_kit::Pixels>>,
+                Option<Bounds<gpui_kit::Pixels>>,
+            )>,
+        >;
+
+        cx.update(|cx| gpui_kit::init(cx));
+        let captured: BoundsPair = Arc::default();
+
+        struct BannerProbe(BoundsPair);
+
+        impl Render for BannerProbe {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let c1 = self.0.clone();
+                let c2 = self.0.clone();
+                div()
+                    .w(px(500.0))
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .on_prepaint(move |b, _, _| c1.lock().unwrap().0 = Some(b))
+                            .child(
+                                AlertBanner::new("With action")
+                                    .tone(AlertTone::Danger)
+                                    .action_cell(GridCellButton::new("retry").label("RETRY")),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .on_prepaint(move |b, _, _| c2.lock().unwrap().1 = Some(b))
+                            .child(AlertBanner::new("No action").tone(AlertTone::Accent)),
+                    )
+            }
+        }
+
+        let view = cx.new(|_| BannerProbe(captured.clone()));
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            apply_theme("chronophotographic", WindowAppearance::Dark, false, cx);
+            gpui_kit::base::Root::new(view.clone(), window, cx)
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+
+        let (with_action, without_action) = *captured.lock().unwrap();
+        let h_with = with_action
+            .expect("banner with action should measure")
+            .size
+            .height;
+        let h_without = without_action
+            .expect("banner without action should measure")
+            .size
+            .height;
+        assert_eq!(h_with, px(32.0));
+        assert_eq!(h_with, h_without);
     }
 }

@@ -1,0 +1,34 @@
+//! Central registry of gallery specimen sections.
+//!
+//! Adding a new element specimen requires creating a new file in `sections/`
+//! and appending its static instance to [`all`].
+
+mod alerts;
+mod badges_status;
+mod buttons;
+mod motion_sashes;
+mod navigation_inputs;
+mod themes;
+
+use crate::specimen::SpecimenSection;
+
+static THEMES: themes::ThemesSpecimen = themes::ThemesSpecimen;
+static ALERTS: alerts::AlertsSpecimen = alerts::AlertsSpecimen;
+static BUTTONS: buttons::ButtonsSpecimen = buttons::ButtonsSpecimen;
+static BADGES_STATUS: badges_status::BadgesStatusSpecimen = badges_status::BadgesStatusSpecimen;
+static NAVIGATION_INPUTS: navigation_inputs::NavigationInputsSpecimen =
+    navigation_inputs::NavigationInputsSpecimen;
+static MOTION_SASHES: motion_sashes::MotionSashesSpecimen = motion_sashes::MotionSashesSpecimen;
+
+const SECTIONS: &[&dyn SpecimenSection] = &[
+    &THEMES,
+    &ALERTS,
+    &BUTTONS,
+    &BADGES_STATUS,
+    &NAVIGATION_INPUTS,
+    &MOTION_SASHES,
+];
+
+pub(crate) fn all() -> &'static [&'static dyn SpecimenSection] {
+    SECTIONS
+}

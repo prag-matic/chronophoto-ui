@@ -34,7 +34,11 @@ impl CompositeAssetSource {
 
 impl AssetSource for CompositeAssetSource {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        if let Some((_, bytes)) = self.entries.iter().find(|(entry_path, _)| *entry_path == path) {
+        if let Some((_, bytes)) = self
+            .entries
+            .iter()
+            .find(|(entry_path, _)| *entry_path == path)
+        {
             return Ok(Some(Cow::Borrowed(*bytes)));
         }
         AllAssets.load(path)
@@ -43,7 +47,8 @@ impl AssetSource for CompositeAssetSource {
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
         let mut items = AllAssets.list(path)?;
         for (entry_path, _) in self.entries {
-            if entry_path.starts_with(path) && !items.iter().any(|item| item.as_ref() == *entry_path)
+            if entry_path.starts_with(path)
+                && !items.iter().any(|item| item.as_ref() == *entry_path)
             {
                 items.push((*entry_path).into());
             }
@@ -103,7 +108,11 @@ mod tests {
         let brand_items = source.list("brand/").expect("list brand/ should succeed");
         assert_eq!(brand_items.len(), 2);
         assert!(brand_items.iter().any(|p| p.as_ref() == "brand/logo.svg"));
-        assert!(brand_items.iter().any(|p| p.as_ref() == "brand/app_icon.png"));
+        assert!(
+            brand_items
+                .iter()
+                .any(|p| p.as_ref() == "brand/app_icon.png")
+        );
 
         let all_icons = source.list("icons/").expect("list icons/ should succeed");
         assert!(!all_icons.is_empty());

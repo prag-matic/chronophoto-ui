@@ -1,0 +1,47 @@
+//! Built-in light opaque theme palettes.
+
+use crate::palette::color::RgbaHex;
+use crate::palette::types::{PaletteTone, ThemeBackdrop, ThemePalette};
+
+/// Warm daylight archival paper with burnt sienna accent.
+pub const ARCHIVAL_PAPER: ThemePalette = ThemePalette {
+    id: "archival",
+    name: "Archival Paper",
+    description: "Warm daylight paper & burnt sienna",
+    backdrop: ThemeBackdrop::Opaque,
+    tone: PaletteTone::Light,
+    titlebar_bg: RgbaHex::rgb(0xECE8DF),
+    chrome_bg: RgbaHex::rgb(0xECE8DF),
+    chrome_elevated: RgbaHex::rgb(0xE2DDD2),
+    chrome_hover: RgbaHex::rgb(0xD9D3C6),
+    chrome_border: RgbaHex::rgb(0xCEC7B8),
+    chrome_text: RgbaHex::rgb(0x1E1C19),
+    chrome_muted: RgbaHex::rgb(0x666056),
+    surface_bg: RgbaHex::rgb(0xF7F5F0),
+    surface_header_bg: RgbaHex::rgb(0xEFECE4),
+    surface_selected: RgbaHex::rgb(0xE5DFD2),
+    surface_hover: RgbaHex::rgb(0xEDE9DF),
+    surface_border: RgbaHex::rgb(0xD8D1C3),
+    surface_text: RgbaHex::rgb(0x1E1C19),
+    surface_muted: RgbaHex::rgb(0x666056),
+    input_bg: RgbaHex::rgb(0xECE8DF),
+    track_bg: RgbaHex::rgb(0xDED8CA),
+    modal_scrim: RgbaHex::rgba(0x1E1C1988),
+    modal_bg: RgbaHex::rgb(0xECE8DF),
+    popover_bg: RgbaHex::rgb(0xECE8DF),
+    accent: RgbaHex::rgb(0x9E4404),
+    accent_hover: RgbaHex::rgb(0x8C3B04),
+    accent_active: RgbaHex::rgb(0x753003),
+    accent_foreground: RgbaHex::rgb(0xFFFFFF),
+    info: RgbaHex::rgb(0x2563EB),
+    success: RgbaHex::rgb(0x116E34),
+    warning: RgbaHex::rgb(0x854D0E),
+    warning_foreground: RgbaHex::rgb(0xFFFFFF),
+    danger: RgbaHex::rgb(0xB91C1C),
+    danger_foreground: RgbaHex::rgb(0xFFFFFF),
+    disabled_bg: RgbaHex::rgb(0xE6E1D6),
+    disabled_text: RgbaHex::rgb(0x8A8377),
+    disabled_border: RgbaHex::rgb(0xD2CBB9),
+    focus_ring: RgbaHex::rgb(0x9E4404),
+    shadow: RgbaHex::rgba(0x1E1C192E),
+};

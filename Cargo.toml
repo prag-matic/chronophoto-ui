@@ -6,10 +6,33 @@ license = "MIT"
 description = "Chronophotographic Interval Plate design system for GPUI and GPUI Kit."
 
 [features]
-default = ["mica"]
+default = ["mica", "components-core"]
 mica = ["dep:windows-sys", "dep:raw-window-handle"]
+
+# Modular component category features
+components-core = [
+    "components-actions",
+    "components-indicators",
+    "components-navigation",
+    "components-forms",
+    "components-layout",
+    "components-overlays",
+]
+components-actions = []
+components-indicators = []
+components-navigation = []
+components-forms = []
+components-layout = []
+components-overlays = []
+full = ["mica", "components-core"]
+
 test-support = ["gpui-kit/test-support"]
 inspector = ["gpui-kit/inspector"]
+
+[[example]]
+name = "gallery"
+path = "examples/gallery/main.rs"
+required-features = ["components-core"]
 
 [dependencies]
 gpui-kit = "0.10.0"
