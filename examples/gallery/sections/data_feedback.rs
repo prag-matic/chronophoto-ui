@@ -70,8 +70,6 @@ impl SpecimenSection for DataFeedbackSpecimen {
                     .child(
                         div()
                             .h(px(130.0))
-                            .border_1()
-                            .border_color(palette.surface_border.hsla())
                             .child(DataTable::new(&app.spec.table_state).sm()),
                     )
                     .child(

@@ -192,25 +192,32 @@ impl RenderOnce for CommandPalette {
             cmd = cmd.on_confirm(move |idx, window, cx| on_confirm(idx, window, cx));
         }
 
-        let surface = GridDropdownSurface::new((self.id.clone(), "surface"))
+        let inner = div()
+            .id((self.id.clone(), "surface"))
             .w_full()
+            .overflow_hidden()
             .font_family(mono)
             .text_size(micro)
             .bg(palette.popover_bg.hsla())
-            .child(cmd)
-            .refine_style(&self.style);
+            .child(cmd.max_h(px(320.0)))
+            .refine_style(&self.style)
+            .test_support();
 
         if let Some(open) = self.modal_open {
             let plate = ModalPlate::new(self.modal_width)
                 .id((self.id.clone(), "plate"))
                 .p_0()
-                .child(surface);
+                .child(inner);
             return ModalBackdrop::new(self.id, plate)
                 .open(open)
                 .when_some(self.on_close, |m, cb| m.on_close(move |w, cx| cb(w, cx)))
                 .into_any_element();
         }
 
-        surface.into_any_element()
+        GridDropdownSurface::new((self.id.clone(), "dropdown-surface"))
+            .w_full()
+            .p_0()
+            .child(inner)
+            .into_any_element()
     }
 }

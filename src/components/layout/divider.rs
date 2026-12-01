@@ -98,19 +98,11 @@ impl RenderOnce for Divider {
             let micro = chrono
                 .typography
                 .scale_token(chrono.tokens.typography.micro);
-            let mut left = div()
-                .flex_1()
-                .h(px(1.0))
-                .border_t_1()
-                .border_color(line_col);
-            let mut right = div()
-                .flex_1()
-                .h(px(1.0))
-                .border_t_1()
-                .border_color(line_col);
+            let mut left = div().flex_1().min_w(px(16.0)).h(px(1.0)).bg(line_col);
+            let mut right = div().flex_1().min_w(px(16.0)).h(px(1.0)).bg(line_col);
             if is_dashed {
-                left = left.border_dashed();
-                right = right.border_dashed();
+                left = left.opacity(0.55);
+                right = right.opacity(0.55);
             }
             return div()
                 .w_full()

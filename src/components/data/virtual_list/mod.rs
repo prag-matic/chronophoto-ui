@@ -194,6 +194,8 @@ impl RenderOnce for VirtualList {
                             .relative()
                             .w_full()
                             .h_full()
+                            .flex()
+                            .items_center()
                             .when(selectable, |el| {
                                 el.role(Role::ListItem)
                                     .bg(if is_sel {
@@ -228,11 +230,18 @@ impl RenderOnce for VirtualList {
             Role::List
         };
 
+        let body_size = chrono.typography.scale_token(chrono.tokens.typography.body);
+        let mono = crate::components::shared::resolve_mono_font(cx);
+
         div()
             .id(self.id)
             .role(role)
             .relative()
             .size_full()
+            .overflow_hidden()
+            .font_family(mono)
+            .text_size(body_size)
+            .text_color(palette.surface_text.hsla())
             .when(self.selectable, |el| {
                 el.track_focus(&focus_handle.tab_stop(true)).on_key_down(
                     move |ev: &KeyDownEvent, window, cx| {

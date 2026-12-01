@@ -10,6 +10,7 @@ use crate::theme::ChronoAppExt;
 #[derive(IntoElement)]
 pub struct ToolbarGroup {
     style: StyleRefinement,
+    separator: bool,
     children: Vec<AnyElement>,
 }
 
@@ -18,8 +19,15 @@ impl ToolbarGroup {
     pub fn new() -> Self {
         Self {
             style: StyleRefinement::default(),
+            separator: false,
             children: Vec::new(),
         }
+    }
+
+    /// Draws a trailing group separator border when `true` (default `false`).
+    pub fn separator(mut self, separator: bool) -> Self {
+        self.separator = separator;
+        self
     }
 }
 
@@ -49,11 +57,15 @@ impl RenderOnce for ToolbarGroup {
             .flex_row_dir(cx)
             .items_center()
             .gap(chrono.tokens.spacing.xs)
-            .pe(chrono.tokens.spacing.sm, cx)
-            .border_color(chrono.palette.chrome_border.hsla())
+            .when(self.separator, |el| {
+                el.pe(chrono.tokens.spacing.sm, cx)
+                    .border_color(chrono.palette.chrome_border.hsla())
+            })
             .children(self.children)
             .refine_style(&self.style);
-        if rtl {
+        if !self.separator {
+            row
+        } else if rtl {
             row.border_l_1()
         } else {
             row.border_r_1()

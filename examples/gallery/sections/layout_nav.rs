@@ -79,12 +79,18 @@ impl SpecimenSection for LayoutNavSpecimen {
                         .item(AccordionItem::new(
                             "exp",
                             "EXPOSURE",
-                            div().child("1/125s · f/4.0"),
+                            div()
+                                .text_size(cx.chrono().typography.scale(TYPE_BODY))
+                                .text_color(palette.surface_text.hsla())
+                                .child("1/125s · f/4.0"),
                         ))
                         .item(AccordionItem::new(
                             "lens",
                             "OPTICS",
-                            div().child("35mm Summicron"),
+                            div()
+                                .text_size(cx.chrono().typography.scale(TYPE_BODY))
+                                .text_color(palette.surface_text.hsla())
+                                .child("35mm Summicron"),
                         ))
                         .on_expand_change(move |keys: &[&'static str], _, cx| {
                             let keys = keys.to_vec();
@@ -100,17 +106,19 @@ impl SpecimenSection for LayoutNavSpecimen {
                         .flex_col()
                         .gap_1()
                         .child(
-                            GridBoxedButton::new("spec-col-toggle")
-                                .label(if app.spec.collapsible_open {
-                                    "HIDE HISTOGRAM"
-                                } else {
-                                    "SHOW HISTOGRAM"
-                                })
-                                .disabled(disabled)
-                                .on_click(cx.listener(|app, _, _, cx| {
-                                    app.spec.collapsible_open = !app.spec.collapsible_open;
-                                    cx.notify();
-                                })),
+                            div().flex().child(
+                                GridBoxedButton::new("spec-col-toggle")
+                                    .label(if app.spec.collapsible_open {
+                                        "HIDE HISTOGRAM"
+                                    } else {
+                                        "SHOW HISTOGRAM"
+                                    })
+                                    .disabled(disabled)
+                                    .on_click(cx.listener(|app, _, _, cx| {
+                                        app.spec.collapsible_open = !app.spec.collapsible_open;
+                                        cx.notify();
+                                    })),
+                            ),
                         )
                         .child(
                             Collapsible::new("spec-collapsible")

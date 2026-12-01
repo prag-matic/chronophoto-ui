@@ -149,6 +149,7 @@ impl<T: Selectable + IntoElement + 'static> RenderOnce for ChronoDropdownMenuPop
         let menu_id: ElementId = (self.id.clone(), "menu-entity").into();
         let mut pop = Popover::new(self.id)
             .align(self.align)
+            .bordered(false)
             .trigger(self.trigger)
             .content(move |_pop_state, window, cx| {
                 let pop_weak = cx.entity().downgrade();

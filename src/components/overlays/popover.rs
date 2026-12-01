@@ -69,6 +69,7 @@ pub struct Popover {
     anchor_override: Option<Anchor>,
     offset: Option<Pixels>,
     arrow: bool,
+    bordered: bool,
     default_open: bool,
     open: Option<bool>,
     overlay_closable: bool,
@@ -87,6 +88,7 @@ impl Popover {
             anchor_override: None,
             offset: None,
             arrow: false,
+            bordered: true,
             default_open: false,
             open: None,
             overlay_closable: true,
@@ -168,6 +170,11 @@ impl Popover {
         }));
         self
     }
+    /// Shows or hides the `GridDropdownSurface` outer border and padding (default `true`).
+    pub fn bordered(mut self, bordered: bool) -> Self {
+        self.bordered = bordered;
+        self
+    }
 }
 
 impl Styled for Popover {
@@ -210,6 +217,7 @@ impl RenderOnce for Popover {
         }
 
         let show_arrow = self.arrow;
+        let bordered = self.bordered;
         let content_fn = self.content;
         base = base.content(move |state, window, cx| {
             let sample = Presence::new(presence_id, true)
@@ -221,14 +229,25 @@ impl RenderOnce for Popover {
                 |pl| pl == Placement::Top,
             );
 
-            let surface = GridDropdownSurface::new(surface_id)
-                .p_2()
-                .opacity(sample.progress.clamp(0.0, 1.0))
-                .when(show_arrow, |el| {
-                    el.when(flipped_top, |e| e.border_b_2().border_color(accent))
-                        .when(!flipped_top, |e| e.border_t_2().border_color(accent))
-                })
-                .children(inner);
+            let opacity = sample.progress.clamp(0.0, 1.0);
+            let surface = if bordered {
+                GridDropdownSurface::new(surface_id)
+                    .p_2()
+                    .opacity(opacity)
+                    .when(show_arrow, |el| {
+                        el.when(flipped_top, |e| e.border_b_2().border_color(accent))
+                            .when(!flipped_top, |e| e.border_t_2().border_color(accent))
+                    })
+                    .children(inner)
+                    .into_any_element()
+            } else {
+                div()
+                    .id(surface_id)
+                    .opacity(opacity)
+                    .children(inner)
+                    .test_support()
+                    .into_any_element()
+            };
 
             deferred(surface).with_priority(LayerPriority::POPUP)
         });
