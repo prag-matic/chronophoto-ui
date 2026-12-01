@@ -255,9 +255,16 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Combobox<T> {
         });
 
         let st_open = self.state.clone();
+        let st_click = self.state.clone();
         let st_dismiss = self.state;
         let trigger = trigger
             .id((id.clone(), "trigger"))
+            .when(!self.disabled, |el| {
+                el.on_click(move |_, window, cx| {
+                    st_click.update(cx, |s, cx| s.set_open(!open, window, cx));
+                    cx.stop_propagation();
+                })
+            })
             .when_some(self.accessibility_label, |el, l| el.aria_label(l))
             .when_some(self.aria_description, |el, d| el.aria_description(d))
             .a11y_disabled(self.disabled);

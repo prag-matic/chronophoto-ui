@@ -70,6 +70,7 @@ impl GalleryApp {
         let sidebar_res_state = cx.new(|_| ResizableState::default());
         let command_state = cx.new(|cx| CommandState::new(window, cx));
         let spec = GallerySpecimenState::new(window, cx);
+        spec.observe(cx);
 
         let mut app = Self {
             config,
@@ -270,16 +271,9 @@ fn main() {
         .with_assets(CompositeAssetSource::new(GALLERY_ASSETS))
         .run(|cx| {
             chronophoto_ui::init(cx);
-            let initial_config =
-                GalleryConfig::new(initial_os_appearance(), mica_availability().is_ok());
-            let initial_palette = initial_config.resolve_palette();
-            ChronoTheme::apply_with_tokens(
-                initial_palette,
-                ThemeTypography::default(),
-                initial_config.tokens,
-                cx,
-            );
-
+            let initial_palette =
+                GalleryConfig::new(initial_os_appearance(), mica_availability().is_ok())
+                    .resolve_palette();
             let window_options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,

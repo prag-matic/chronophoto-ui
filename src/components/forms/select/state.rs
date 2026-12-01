@@ -76,6 +76,7 @@ impl<T: Clone + PartialEq + 'static> SelectState<T> {
                 .unwrap_or(&self.trigger_focus)
                 .focus(window, cx);
         }
+        window.refresh();
         cx.notify();
     }
 }

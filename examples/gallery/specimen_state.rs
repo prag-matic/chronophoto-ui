@@ -126,4 +126,13 @@ impl GallerySpecimenState {
             tree_state,
         }
     }
+
+    pub(crate) fn observe<V: 'static>(&self, cx: &mut Context<V>) {
+        cx.observe(&self.select_state, |_, _, cx| cx.notify())
+            .detach();
+        cx.observe(&self.combo_state, |_, _, cx| cx.notify())
+            .detach();
+        let search = self.combo_state.read(cx).search().clone();
+        cx.observe(&search, |_, _, cx| cx.notify()).detach();
+    }
 }

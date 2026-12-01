@@ -13,6 +13,9 @@ pub mod slider;
 pub mod switch;
 pub mod textarea;
 
+#[cfg(all(test, feature = "test-support"))]
+mod picker_tests;
+
 pub use checkbox::*;
 pub use combobox::*;
 pub use compact_input_row::*;
