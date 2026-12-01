@@ -16,9 +16,9 @@ impl GalleryTableDelegate {
     pub(crate) fn new() -> Self {
         Self {
             cols: vec![
-                Column::new("roll", "ROLL"),
-                Column::new("stock", "STOCK"),
-                Column::new("iso", "ISO"),
+                Column::new("roll", "ROLL").width(px(100.0)),
+                Column::new("stock", "STOCK").width(px(320.0)),
+                Column::new("iso", "ISO").width(px(140.0)),
             ],
             rows: vec![
                 ("042", "Portra 400", "400"),

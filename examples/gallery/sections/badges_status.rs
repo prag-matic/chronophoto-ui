@@ -141,7 +141,7 @@ impl SpecimenSection for BadgesStatusSpecimen {
                         .child("Chronophotographic Interval Plate")
                 })
                 .tone(GridTone::Surface)
-                .flush_top(true),
+                .border_0(),
             )
             .child(
                 GridKvRow::new("BODY TYPE", {
@@ -151,7 +151,9 @@ impl SpecimenSection for BadgesStatusSpecimen {
                         .child("1px construction-grid rules & tabular monospace")
                 })
                 .tone(GridTone::Surface)
-                .flush_top(true),
+                .border_0()
+                .border_t_1()
+                .border_color(palette.surface_border.hsla()),
             )
             .into_any_element()
     }

@@ -25,17 +25,18 @@ impl GalleryApp {
                 )
                 .child(
                     div()
-                        .border_1()
-                        .border_color(palette.chrome_border.hsla())
                         .child(GridKvRow::new("Theme", palette.name))
-                        .child(GridKvRow::new(
-                            "UI Scale",
-                            format!("{}%", (self.config.ui_scale * 100.0).round() as i32),
-                        ))
-                        .child(GridKvRow::new(
-                            "Direction",
-                            if self.rtl { "RTL" } else { "LTR" },
-                        )),
+                        .child(
+                            GridKvRow::new(
+                                "UI Scale",
+                                format!("{}%", (self.config.ui_scale * 100.0).round() as i32),
+                            )
+                            .flush_top(true),
+                        )
+                        .child(
+                            GridKvRow::new("Direction", if self.rtl { "RTL" } else { "LTR" })
+                                .flush_top(true),
+                        ),
                 )
                 .footer(
                     GridModalFooter::new().child(
