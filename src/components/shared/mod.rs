@@ -20,6 +20,7 @@ pub use focus::FocusRing;
 pub use focus::FocusRingStyle;
 #[cfg(any(
     feature = "components-actions",
+    feature = "components-forms",
     feature = "components-navigation",
     feature = "components-layout",
     feature = "components-overlays"

@@ -25,6 +25,8 @@ pub mod overlays;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod actions_indicators_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
+mod forms_tests;
+#[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod hardening_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod layout_navigation_overlays_tests;
