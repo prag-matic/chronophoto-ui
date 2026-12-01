@@ -1,9 +1,15 @@
-//! Overlays and menus specimen section (`Popover`, `Sheet`, `AlertDialog`, `CommandPalette`).
+//! Overlays & menus specimen section (`AlertDialog`, `Sheet`, `Popover`, `ModalPlate`,
+//! `ChronoDropdownMenu`, `ChronoContextMenuExt`, `CommandPalette`).
 
 use chronophoto_ui::components::actions::GridBoxedButton;
 use chronophoto_ui::components::indicators::GridBadge;
 use chronophoto_ui::components::layout::{EmptyState, GridSectionHeader};
-use chronophoto_ui::components::overlays::ModalPlate;
+use chronophoto_ui::components::menus::{
+    ChronoContextMenuExt as _, ChronoDropdownMenu as _, PopupMenuItem,
+};
+use chronophoto_ui::components::overlays::{
+    AlertDialog, ModalPlate, Popover, PopoverAlign, Sheet, SheetSide,
+};
 use chronophoto_ui::prelude::*;
 use gpui_kit::{Context, div, px};
 
@@ -19,7 +25,7 @@ impl SpecimenSection for OverlaysMenusSpecimen {
             id: "overlays-menus",
             title: "OVERLAYS & MENUS",
             icon: IconName::Layers,
-            count: Some(5),
+            count: Some(7),
         }
     }
 
@@ -27,6 +33,8 @@ impl SpecimenSection for OverlaysMenusSpecimen {
         let palette = cx.chrono().palette;
         let disabled = app.specimen_state == SpecimenStateMode::Disabled;
         let empty = app.specimen_state == SpecimenStateMode::Empty;
+        let entity_alert = cx.entity().clone();
+        let entity_sheet = cx.entity().clone();
 
         div()
             .w_full()
@@ -59,7 +67,7 @@ impl SpecimenSection for OverlaysMenusSpecimen {
                             .gap_2()
                             .child(
                                 GridBoxedButton::new("spec-open-modal")
-                                    .label("OPEN MODAL PLATE")
+                                    .label("MODAL PLATE")
                                     .disabled(disabled)
                                     .on_click(cx.listener(|app, _, _, cx| {
                                         app.modal_open = true;
@@ -67,8 +75,48 @@ impl SpecimenSection for OverlaysMenusSpecimen {
                                     })),
                             )
                             .child(
+                                GridBoxedButton::new("spec-open-alert")
+                                    .label("ALERT DIALOG")
+                                    .disabled(disabled)
+                                    .on_click(cx.listener(|app, _, _, cx| {
+                                        app.spec.alert_open = true;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                GridBoxedButton::new("spec-open-sheet")
+                                    .label("SHEET")
+                                    .disabled(disabled)
+                                    .on_click(cx.listener(|app, _, _, cx| {
+                                        app.spec.sheet_open = true;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                Popover::new("spec-popover")
+                                    .align(PopoverAlign::BottomStart)
+                                    .arrow(true)
+                                    .trigger(
+                                        GridBoxedButton::new("spec-pop-btn")
+                                            .label("POPOVER")
+                                            .disabled(disabled),
+                                    )
+                                    .content(|_, _, _| {
+                                        div().p_2().child("Popover calibration surface")
+                                    }),
+                            )
+                            .child(
+                                GridBoxedButton::new("spec-dd-menu")
+                                    .label("DROPDOWN MENU")
+                                    .disabled(disabled)
+                                    .dropdown_menu(|m, _, _| {
+                                        m.item(PopupMenuItem::new("Export DNG"))
+                                            .item(PopupMenuItem::new("Inspect EXIF"))
+                                    }),
+                            )
+                            .child(
                                 GridBoxedButton::new("spec-open-palette")
-                                    .label("COMMAND PALETTE (CTRL+K)")
+                                    .label("PALETTE (CTRL+K)")
                                     .disabled(disabled)
                                     .on_click(cx.listener(|app, _, _, cx| {
                                         app.palette_open = true;
@@ -77,12 +125,55 @@ impl SpecimenSection for OverlaysMenusSpecimen {
                             ),
                     )
                     .child(
+                        div()
+                            .id("spec-ctx-surface")
+                            .p_2()
+                            .border_1()
+                            .border_color(palette.chrome_border.hsla())
+                            .chrono_context_menu(|m, _, _| {
+                                m.item(PopupMenuItem::new("Copy Frame ID"))
+                                    .item(PopupMenuItem::new("Flag Negative"))
+                            })
+                            .child(
+                                div()
+                                    .text_size(cx.chrono().typography.scale(TYPE_MICRO))
+                                    .text_color(palette.chrome_muted.hsla())
+                                    .child("Right-click here for ChronoContextMenuExt specimen."),
+                            ),
+                    )
+                    .child(
                         ModalPlate::new(px(420.0)).child(
                             div()
                                 .text_size(cx.chrono().typography.scale(TYPE_MICRO))
                                 .text_color(palette.chrome_muted.hsla())
-                                .child("Inline ModalPlate preview · supports AlertDialog, Sheet, Popover, and CommandPalette."),
+                                .child("Inline ModalPlate preview · AlertDialog and Sheet mount when triggered."),
                         ),
+                    )
+                    .child(
+                        AlertDialog::new("spec-alert-dialog")
+                            .open(app.spec.alert_open)
+                            .title("DELETE NEGATIVE?")
+                            .description("This removes the raw scan from the catalog.")
+                            .destructive(true)
+                            .on_close(move |_, cx| {
+                                entity_alert.update(cx, |app, cx| {
+                                    app.spec.alert_open = false;
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        Sheet::new("spec-side-sheet")
+                            .side(SheetSide::End)
+                            .size(px(320.0))
+                            .open(app.spec.sheet_open)
+                            .title("EXIF INSPECTOR")
+                            .on_close(move |_, cx| {
+                                entity_sheet.update(cx, |app, cx| {
+                                    app.spec.sheet_open = false;
+                                    cx.notify();
+                                });
+                            }),
                     )
                     .into_any_element()
             })

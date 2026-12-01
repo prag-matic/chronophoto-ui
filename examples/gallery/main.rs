@@ -9,6 +9,7 @@ mod modal;
 mod sections;
 mod sidebar;
 mod specimen;
+mod specimen_state;
 mod state;
 
 use std::time::{Duration, Instant};
@@ -26,6 +27,7 @@ use gpui_kit::base::Root;
 use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 
+use specimen_state::GallerySpecimenState;
 use state::{
     ActiveDrag, DEFAULT_DRAWER_HEIGHT, DEFAULT_SIDEBAR_WIDTH, DiagnosticsTab, GALLERY_ASSETS,
     GalleryConfig, HeaderMenu, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, SpecimenStateMode,
@@ -55,6 +57,7 @@ pub(crate) struct GalleryApp {
     pub(crate) compact_input_state: Entity<InputState>,
     pub(crate) sidebar_res_state: Entity<ResizableState>,
     pub(crate) command_state: Entity<CommandState>,
+    pub(crate) spec: GallerySpecimenState,
 }
 
 impl GalleryApp {
@@ -66,6 +69,7 @@ impl GalleryApp {
             cx.new(|cx| InputState::new(window, cx).placeholder("https://example.invalid/roll"));
         let sidebar_res_state = cx.new(|_| ResizableState::default());
         let command_state = cx.new(|cx| CommandState::new(window, cx));
+        let spec = GallerySpecimenState::new(window, cx);
 
         let mut app = Self {
             config,
@@ -91,6 +95,7 @@ impl GalleryApp {
             compact_input_state,
             sidebar_res_state,
             command_state,
+            spec,
         };
         app.apply_theme_to_window(window, cx);
         app

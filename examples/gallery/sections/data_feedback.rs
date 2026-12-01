@@ -1,10 +1,12 @@
-//! Virtualized data and feedback specimen section (`Spinner`, `Skeleton`, `ToastCard`, `EmptyState`).
+//! Virtualized data and feedback specimen section (`DataTable`, `Tree`, `VirtualList`,
+//! `Spinner`, `Skeleton`, `ToastCard`, `EmptyState`).
 
 use chronophoto_ui::ChronoToastExt as _;
 use chronophoto_ui::components::actions::GridBoxedButton;
+use chronophoto_ui::components::data::{DataTable, Tree, VirtualList};
 use chronophoto_ui::components::feedback::{Skeleton, Spinner, ToastCard, ToastItem};
 use chronophoto_ui::components::indicators::{AlertBanner, GridBadge};
-use chronophoto_ui::components::layout::{EmptyState, GridKvRow, GridSectionHeader};
+use chronophoto_ui::components::layout::{EmptyState, GridSectionHeader};
 use chronophoto_ui::prelude::*;
 use gpui_kit::{Context, div, px};
 
@@ -20,7 +22,7 @@ impl SpecimenSection for DataFeedbackSpecimen {
             id: "data-feedback",
             title: "DATA & FEEDBACK",
             icon: IconName::Activity,
-            count: Some(6),
+            count: Some(7),
         }
     }
 
@@ -55,7 +57,7 @@ impl SpecimenSection for DataFeedbackSpecimen {
                     .p_3()
                     .flex()
                     .flex_col()
-                    .gap_2()
+                    .gap_3()
                     .when(invalid, |el| {
                         el.child(
                             AlertBanner::new(
@@ -67,10 +69,42 @@ impl SpecimenSection for DataFeedbackSpecimen {
                     })
                     .child(
                         div()
+                            .h(px(130.0))
                             .border_1()
                             .border_color(palette.chrome_border.hsla())
-                            .child(GridKvRow::new("Roll 042", "36 Frames · Portra 400"))
-                            .child(GridKvRow::new("Roll 043", "24 Frames · Ilford HP5")),
+                            .child(DataTable::new(&app.spec.table_state).sm()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .h(px(120.0))
+                                    .border_1()
+                                    .border_color(palette.chrome_border.hsla())
+                                    .child(Tree::new(&app.spec.tree_state).id("spec-tree").sm()),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .h(px(120.0))
+                                    .border_1()
+                                    .border_color(palette.chrome_border.hsla())
+                                    .child(
+                                        VirtualList::new(&app.spec.vlist_state)
+                                            .id("spec-vlist")
+                                            .sm()
+                                            .selectable(true)
+                                            .render_item(|ix, _, _, _, _| {
+                                                div()
+                                                    .px_2()
+                                                    .child(format!("Frame #{:03}", ix + 1))
+                                                    .into_any_element()
+                                            }),
+                                    ),
+                            ),
                     )
                     .child(
                         div()
