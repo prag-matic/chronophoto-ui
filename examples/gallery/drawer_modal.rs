@@ -1,38 +1,32 @@
-//! Bottom diagnostics drawer, modal specimen, and sash drag handlers.
+//! Tabbed bottom diagnostics drawer and sash drag handlers.
 
 use std::time::Instant;
 
-use chronophoto_ui::components::actions::GridCellButton;
 use chronophoto_ui::components::indicators::GridBadge;
-use chronophoto_ui::components::layout::{GridKvRow, GridSectionHeader, SashAxis, SplitSash};
-use chronophoto_ui::components::overlays::{GridModalFooter, ModalBackdrop, ModalPlate};
+use chronophoto_ui::components::layout::{GridSectionHeader, SashAxis, SplitSash};
+use chronophoto_ui::components::navigation::{TabItem, Tabs, TabsVariant};
+use chronophoto_ui::palette::contrast_ratio;
 use chronophoto_ui::platform::mica_availability;
 use chronophoto_ui::prelude::*;
 use gpui_kit::*;
 
 use crate::GalleryApp;
 use crate::state::{
-    ActiveDrag, DEFAULT_DRAWER_HEIGHT, DEFAULT_SIDEBAR_WIDTH, MAX_DRAWER_HEIGHT, MAX_SIDEBAR_WIDTH,
-    MIN_DRAWER_HEIGHT, MIN_SIDEBAR_WIDTH, snap_with_detent,
+    ActiveDrag, DEFAULT_DRAWER_HEIGHT, DiagnosticsTab, MAX_DRAWER_HEIGHT, MIN_DRAWER_HEIGHT,
+    snap_with_detent,
 };
 
 impl GalleryApp {
-    fn apply_pane_size(&mut self, sidebar: bool, raw: f32, cx: &mut Context<Self>) {
-        let (def, min, max) = if sidebar {
-            (DEFAULT_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH)
-        } else {
-            (DEFAULT_DRAWER_HEIGHT, MIN_DRAWER_HEIGHT, MAX_DRAWER_HEIGHT)
-        };
-        let (next, snapped) = snap_with_detent(raw, def, min, max);
-        let (size_ref, snap_ref) = if sidebar {
-            self.motion.set_sidebar_immediate();
-            (&mut self.sidebar_width, &mut self.sidebar_snapped)
-        } else {
-            self.motion.set_inspector_immediate();
-            (&mut self.drawer_height, &mut self.drawer_snapped)
-        };
-        let was_snapped = std::mem::replace(snap_ref, snapped);
-        *size_ref = next;
+    fn apply_drawer_height(&mut self, raw: f32, cx: &mut Context<Self>) {
+        let (next, snapped) = snap_with_detent(
+            raw,
+            DEFAULT_DRAWER_HEIGHT,
+            MIN_DRAWER_HEIGHT,
+            MAX_DRAWER_HEIGHT,
+        );
+        self.motion.set_inspector_immediate();
+        let was_snapped = std::mem::replace(&mut self.drawer_snapped, snapped);
+        self.drawer_height = next;
         if snapped && !was_snapped {
             self.motion.trigger_sash_detent(Instant::now());
             self.ensure_animation_loop(cx);
@@ -40,50 +34,25 @@ impl GalleryApp {
         cx.notify();
     }
 
-    fn reset_pane(&mut self, sidebar: bool, cx: &mut Context<Self>) {
-        if sidebar {
-            let from = self.sidebar_width;
-            self.sidebar_width = DEFAULT_SIDEBAR_WIDTH;
-            self.sidebar_snapped = true;
-            self.motion.animate_sidebar(from, DEFAULT_SIDEBAR_WIDTH);
-        } else {
-            let from = self.drawer_height;
-            self.drawer_height = DEFAULT_DRAWER_HEIGHT;
-            self.drawer_snapped = true;
-            self.motion.animate_inspector(from, DEFAULT_DRAWER_HEIGHT);
-        }
+    fn reset_drawer(&mut self, cx: &mut Context<Self>) {
+        let from = self.drawer_height;
+        self.drawer_height = DEFAULT_DRAWER_HEIGHT;
+        self.drawer_snapped = true;
+        self.motion.animate_inspector(from, DEFAULT_DRAWER_HEIGHT);
         self.motion.trigger_sash_detent(Instant::now());
         self.ensure_animation_loop(cx);
         cx.notify();
     }
 
     pub(crate) fn handle_sash_drag(&mut self, ev: &MouseMoveEvent, cx: &mut Context<Self>) {
-        let Some(drag) = self.active_drag else {
+        let Some(ActiveDrag::Drawer {
+            start_y,
+            start_height,
+        }) = self.active_drag
+        else {
             return;
         };
-        match drag {
-            ActiveDrag::Sidebar {
-                start_x,
-                start_width,
-            } => self.apply_pane_size(true, start_width + (f32::from(ev.position.x) - start_x), cx),
-            ActiveDrag::Drawer {
-                start_y,
-                start_height,
-            } => self.apply_pane_size(
-                false,
-                start_height + (start_y - f32::from(ev.position.y)),
-                cx,
-            ),
-        }
-    }
-
-    pub(crate) fn render_sidebar_sash(
-        &self,
-        sidebar_width: f32,
-        detent_flash: f32,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        self.render_sash(true, sidebar_width, detent_flash, cx)
+        self.apply_drawer_height(start_height + (start_y - f32::from(ev.position.y)), cx);
     }
 
     pub(crate) fn render_drawer_sash(
@@ -92,72 +61,22 @@ impl GalleryApp {
         detent_flash: f32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        self.render_sash(false, drawer_height, detent_flash, cx)
-    }
+        let entity_down = cx.entity().clone();
+        let entity_reset = cx.entity().clone();
 
-    fn render_sash(
-        &self,
-        sidebar: bool,
-        size: f32,
-        detent_flash: f32,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let (id, axis, dragging, snapped, tip) = if sidebar {
-            (
-                "sidebar-sash",
-                SashAxis::Vertical,
-                matches!(self.active_drag, Some(ActiveDrag::Sidebar { .. })),
-                self.sidebar_snapped,
-                "Drag or press Left/Right arrows to resize; double-click or Home to reset",
-            )
-        } else {
-            (
-                "drawer-sash",
-                SashAxis::Horizontal,
-                matches!(self.active_drag, Some(ActiveDrag::Drawer { .. })),
-                self.drawer_snapped,
-                "Drag or press Up/Down arrows to resize; double-click or Home to reset",
-            )
-        };
-        let entity = cx.entity().downgrade();
-        let entity_reset = entity.clone();
-        SplitSash::new(id, axis)
-            .active(dragging)
-            .snapped(snapped)
+        SplitSash::new("drawer-sash", SashAxis::Horizontal)
             .detent_flash(detent_flash)
-            .tooltip(tip)
-            .readout(format!(
-                "{} px{}",
-                size.round() as i32,
-                if snapped { " · DEFAULT" } else { "" }
-            ))
-            .on_mouse_down(cx.listener(move |app, ev: &MouseDownEvent, _, cx| {
-                app.active_drag = Some(if sidebar {
-                    ActiveDrag::Sidebar {
-                        start_x: f32::from(ev.position.x),
-                        start_width: app.sidebar_width,
-                    }
-                } else {
-                    ActiveDrag::Drawer {
+            .on_mouse_down(move |ev, _, cx| {
+                entity_down.update(cx, |app, cx| {
+                    app.active_drag = Some(ActiveDrag::Drawer {
                         start_y: f32::from(ev.position.y),
-                        start_height: app.drawer_height,
-                    }
-                });
-                cx.notify();
-            }))
-            .on_double_click(cx.listener(move |app, _, _, cx| app.reset_pane(sidebar, cx)))
-            .on_step(move |delta, _, cx| {
-                let _ = entity.update(cx, |app, cx| {
-                    let raw = if sidebar {
-                        app.sidebar_width + delta
-                    } else {
-                        app.drawer_height - delta
-                    };
-                    app.apply_pane_size(sidebar, raw, cx);
+                        start_height: drawer_height,
+                    });
+                    cx.notify();
                 });
             })
-            .on_reset(move |_, cx| {
-                let _ = entity_reset.update(cx, |app, cx| app.reset_pane(sidebar, cx));
+            .on_double_click(move |_, _, cx| {
+                entity_reset.update(cx, |app, cx| app.reset_drawer(cx));
             })
     }
 
@@ -167,30 +86,7 @@ impl GalleryApp {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let palette = cx.chrono().palette;
-        let reason_note = match mica_availability() {
-            Ok(()) => "Native Windows 11 Mica is available on this host.",
-            Err(reason) => reason.status_note(),
-        };
-
-        let backdrop_label = match palette.backdrop {
-            ThemeBackdrop::Opaque => "Opaque",
-            ThemeBackdrop::Mica => "Mica",
-            ThemeBackdrop::MicaAlt => "Mica Alt",
-        };
-        let tone_label = match palette.tone {
-            PaletteTone::Dark => "Dark",
-            PaletteTone::Light => "Light",
-        };
-        let status_line = self
-            .backdrop_error
-            .as_ref()
-            .map(|err| format!("Backdrop error: {err}"))
-            .or_else(|| {
-                self.last_action
-                    .as_ref()
-                    .map(|act| format!("Last action: {act}"))
-            })
-            .unwrap_or_else(|| reason_note.to_string());
+        let entity = cx.entity().clone();
 
         div()
             .h(px(height))
@@ -208,92 +104,155 @@ impl GalleryApp {
                     ),
             )
             .child(
+                Tabs::new("diagnostics-tabs")
+                    .variant(TabsVariant::Line)
+                    .sm()
+                    .selected(self.diagnostics_tab)
+                    .item(TabItem::new(DiagnosticsTab::Telemetry, "Telemetry"))
+                    .item(TabItem::new(
+                        DiagnosticsTab::Contrast,
+                        "WCAG Contrast Matrix",
+                    ))
+                    .item(TabItem::new(DiagnosticsTab::A11y, "Focus / A11y Tree"))
+                    .on_change(move |tab, _, cx| {
+                        let tab = *tab;
+                        entity.update(cx, |app, cx| {
+                            app.diagnostics_tab = tab;
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(match self.diagnostics_tab {
+                DiagnosticsTab::Telemetry => self.render_telemetry_tab(cx).into_any_element(),
+                DiagnosticsTab::Contrast => self.render_contrast_tab(cx).into_any_element(),
+                DiagnosticsTab::A11y => self.render_a11y_tab(cx).into_any_element(),
+            })
+    }
+
+    fn render_telemetry_tab(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = cx.chrono().palette;
+        let reason_note = match mica_availability() {
+            Ok(()) => "Native Windows 11 Mica is available on this host.",
+            Err(reason) => reason.status_note(),
+        };
+        let backdrop_label = match palette.backdrop {
+            ThemeBackdrop::Opaque => "Opaque",
+            ThemeBackdrop::Mica => "Mica",
+            ThemeBackdrop::MicaAlt => "Mica Alt",
+        };
+        let status_line = self
+            .backdrop_error
+            .as_ref()
+            .map(|err| format!("Backdrop error: {err}"))
+            .or_else(|| {
+                self.last_action
+                    .as_ref()
+                    .map(|a| format!("Last action: {a}"))
+            })
+            .unwrap_or_else(|| reason_note.to_string());
+
+        div()
+            .flex_1()
+            .px_3()
+            .py_1()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
                 div()
-                    .flex_1()
-                    .p_3()
-                    .flex()
-                    .flex_col()
-                    .gap_1p5()
-                    .child(
-                        div()
-                            .text_size(cx.chrono().typography.scale(TYPE_ROW_PRIMARY))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(palette.chrome_text.hsla())
-                            .truncate()
-                            .child(format!(
-                                "{} · {tone_label} · {backdrop_label}",
-                                palette.name
-                            )),
-                    )
-                    .child(
-                        div()
-                            .text_size(cx.chrono().typography.scale(TYPE_MICRO))
-                            .text_color(if self.backdrop_error.is_some() {
-                                palette.danger.hsla()
-                            } else {
-                                palette.chrome_muted.hsla()
-                            })
-                            .truncate()
-                            .child(status_line),
-                    ),
+                    .text_size(cx.chrono().typography.scale(TYPE_ROW_PRIMARY))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.chrome_text.hsla())
+                    .truncate()
+                    .child(format!(
+                        "{} · {backdrop_label} · {}% ({:.0}px rem)",
+                        palette.name,
+                        (self.config.ui_scale * 100.0).round() as i32,
+                        self.config.ui_scale * 16.0
+                    )),
+            )
+            .child(
+                div()
+                    .text_size(cx.chrono().typography.scale(TYPE_MICRO))
+                    .text_color(if self.backdrop_error.is_some() {
+                        palette.danger.hsla()
+                    } else {
+                        palette.chrome_muted.hsla()
+                    })
+                    .truncate()
+                    .child(status_line),
             )
     }
 
-    pub(crate) fn render_modal(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_contrast_tab(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.chrono().palette;
+        let pairs = [
+            ("chrome_text / chrome_bg", p.chrome_text, p.chrome_bg),
+            ("surface_text / surface_bg", p.surface_text, p.surface_bg),
+            ("accent / surface_bg", p.accent, p.surface_bg),
+            ("danger / surface_bg", p.danger, p.surface_bg),
+        ];
+        div()
+            .flex_1()
+            .px_3()
+            .py_1()
+            .flex()
+            .flex_wrap()
+            .gap_x_4()
+            .gap_y_1()
+            .children(pairs.into_iter().map(|(label, fg, bg)| {
+                let ratio = contrast_ratio(fg, bg);
+                let tone = if ratio >= 7.0 {
+                    BadgeTone::Success
+                } else if ratio >= 4.5 {
+                    BadgeTone::Accent
+                } else {
+                    BadgeTone::Warning
+                };
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_size(cx.chrono().typography.scale(TYPE_MICRO))
+                            .text_color(p.chrome_muted.hsla())
+                            .child(label),
+                    )
+                    .child(GridBadge::new(format!("{ratio:.2}:1")).tone(tone))
+            }))
+    }
+
+    fn render_a11y_tab(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.chrono().palette;
-        let entity = cx.entity().clone();
-        ModalBackdrop::new(
-            "calibration-modal",
-            ModalPlate::new(px(440.0))
-                .child(
-                    div()
-                        .text_size(cx.chrono().typography.scale(TYPE_DISPLAY))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(palette.chrome_text.hsla())
-                        .child("Calibration Summary"),
-                )
-                .child(
-                    div()
-                        .text_size(cx.chrono().typography.scale(TYPE_BODY))
-                        .text_color(palette.chrome_muted.hsla())
-                        .child("Press Escape or click outside to dismiss. Tab cycles focus inside this dialog."),
-                )
-                .child(GridKvRow::new("THEME", palette.name))
-                .child(GridKvRow::new(
-                    "UI SCALE",
-                    format!("{}%", (self.config.ui_scale * 100.0).round() as i32),
-                ))
-                .footer(
-                    GridModalFooter::new()
-                        .child(
-                            GridCellButton::new("modal-cancel")
-                                .label("Cancel")
-                                .tone(GridTone::Chrome)
-                                .border(CellBorder::Start)
-                                .on_click(cx.listener(|app, _, _, cx| {
-                                    app.modal_open = false;
-                                    app.record_action("Dismissed calibration dialog", cx);
-                                })),
-                        )
-                        .child(
-                            GridCellButton::new("modal-confirm")
-                                .icon(IconName::Check)
-                                .label("Confirm")
-                                .tone(GridTone::Primary)
-                                .border(CellBorder::Start)
-                                .on_click(cx.listener(|app, _, _, cx| {
-                                    app.modal_open = false;
-                                    app.record_action("Confirmed calibration summary", cx);
-                                })),
-                        ),
-                ),
-        )
-        .accessibility_label("Calibration Summary")
-        .on_close(move |_, cx| {
-            entity.update(cx, |app, cx| {
-                app.modal_open = false;
-                cx.notify();
-            });
-        })
+        let dir = if self.rtl { "RTL" } else { "LTR" };
+        let motion = if self.reduce_motion {
+            "Reduce Motion ON"
+        } else {
+            "Full Motion"
+        };
+        let sec = self.active_section_id.unwrap_or("all");
+        div()
+            .flex_1()
+            .px_3()
+            .py_1()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .text_size(cx.chrono().typography.scale(TYPE_MICRO))
+                    .text_color(palette.chrome_text.hsla())
+                    .child(format!(
+                        "Active Section: {sec} | State: {} | Direction: {dir} | Motion: {motion}",
+                        self.specimen_state.label()
+                    )),
+            )
+            .child(
+                div()
+                    .text_size(cx.chrono().typography.scale(TYPE_MICRO))
+                    .text_color(palette.chrome_muted.hsla())
+                    .child("ChronoRootPlugin: LiveRegion (Polite/Assertive) + ToastStack + 24px Interactive Floor"),
+            )
     }
 }

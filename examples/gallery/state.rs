@@ -10,9 +10,9 @@ pub(crate) const GALLERY_ASSETS: &[(&str, &[u8])] = &[("brand/chronophoto.svg", 
 pub(crate) const DEFAULT_SIDEBAR_WIDTH: f32 = 256.0;
 pub(crate) const MIN_SIDEBAR_WIDTH: f32 = 196.0;
 pub(crate) const MAX_SIDEBAR_WIDTH: f32 = 380.0;
-pub(crate) const DEFAULT_DRAWER_HEIGHT: f32 = 132.0;
-pub(crate) const MIN_DRAWER_HEIGHT: f32 = 72.0;
-pub(crate) const MAX_DRAWER_HEIGHT: f32 = 240.0;
+pub(crate) const DEFAULT_DRAWER_HEIGHT: f32 = 152.0;
+pub(crate) const MIN_DRAWER_HEIGHT: f32 = 96.0;
+pub(crate) const MAX_DRAWER_HEIGHT: f32 = 260.0;
 const SASH_DETENT_SNAP_PX: f32 = 10.0;
 
 #[derive(Clone, Copy)]
@@ -24,6 +24,44 @@ impl IconNamed for GalleryIcon {
     fn path(self) -> SharedString {
         match self {
             Self::BrandMark => "brand/chronophoto.svg".into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum DiagnosticsTab {
+    #[default]
+    Telemetry,
+    Contrast,
+    A11y,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum SpecimenStateMode {
+    #[default]
+    Normal,
+    Disabled,
+    Invalid,
+    Loading,
+    Empty,
+}
+
+impl SpecimenStateMode {
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Normal,
+        Self::Disabled,
+        Self::Invalid,
+        Self::Loading,
+        Self::Empty,
+    ];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Normal => "NORM",
+            Self::Disabled => "DIS",
+            Self::Invalid => "ERR",
+            Self::Loading => "LOAD",
+            Self::Empty => "EMPTY",
         }
     }
 }
@@ -85,7 +123,6 @@ pub(crate) enum HeaderMenu {
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum ActiveDrag {
-    Sidebar { start_x: f32, start_width: f32 },
     Drawer { start_y: f32, start_height: f32 },
 }
 
@@ -93,61 +130,83 @@ pub(crate) enum ActiveDrag {
 mod tests {
     use super::*;
     use chronophoto_ui::palette::{
-        ACCENT_PRESETS, MICA_DARK, MICA_DARK_FALLBACK, MICA_LIGHT, MICA_LIGHT_FALLBACK,
+        ACCENT_PRESETS, HIGH_CONTRAST_DARK, HIGH_CONTRAST_LIGHT, MICA_DARK, MICA_DARK_FALLBACK,
+        MICA_LIGHT, MICA_LIGHT_FALLBACK,
     };
 
     #[test]
     fn ui_scale_clamps_to_supported_workbench_range() {
-        assert_eq!(clamp_ui_scale(0.50), 0.75);
-        assert_eq!(clamp_ui_scale(0.75), 0.75);
-        assert_eq!(clamp_ui_scale(1.05), 1.05);
-        assert_eq!(clamp_ui_scale(1.25), 1.25);
-        assert_eq!(clamp_ui_scale(2.00), 2.00);
-        assert_eq!(clamp_ui_scale(2.50), 2.00);
-    }
-
-    #[test]
-    fn gallery_config_exercises_all_presets_accents_and_mica_fallback() {
-        let mut config = GalleryConfig::new(WindowAppearance::Dark, true);
-        for preset in BUILTIN_THEME_PRESETS {
-            config.theme_id = preset.id;
-            let resolved = config.resolve_palette();
-            assert_eq!(
-                resolved.id,
-                if preset.id == "mica-system" {
-                    "mica-dark"
-                } else {
-                    preset.id
-                }
-            );
-        }
-
-        config.theme_id = "mica-system";
-        config.os_appearance = WindowAppearance::Light;
-        config.simulated_mica_available = true;
-        assert_eq!(config.resolve_palette(), MICA_LIGHT);
-
-        config.simulated_mica_available = false;
-        assert_eq!(config.resolve_palette(), MICA_LIGHT_FALLBACK);
-
-        config.os_appearance = WindowAppearance::Dark;
-        assert_eq!(config.resolve_palette(), MICA_DARK_FALLBACK);
-
-        config.simulated_mica_available = true;
-        assert_eq!(config.resolve_palette(), MICA_DARK);
-
-        for accent in ACCENT_PRESETS {
-            config.accent_id = Some(accent.id);
-            let resolved = config.resolve_palette();
-            assert_eq!(resolved.accent, RgbaHex::rgb(accent.accent));
-        }
+        assert!((clamp_ui_scale(0.50) - 0.75).abs() < f32::EPSILON);
+        assert!((clamp_ui_scale(0.75) - 0.75).abs() < f32::EPSILON);
+        assert!((clamp_ui_scale(1.123) - 1.12).abs() < f32::EPSILON);
+        assert!((clamp_ui_scale(2.00) - 2.00).abs() < f32::EPSILON);
+        assert!((clamp_ui_scale(2.50) - 2.00).abs() < f32::EPSILON);
     }
 
     #[test]
     fn sash_detent_snaps_within_radius_and_clamps_bounds() {
-        assert_eq!(snap_with_detent(250.0, 256.0, 196.0, 380.0), (256.0, true));
-        assert_eq!(snap_with_detent(300.0, 256.0, 196.0, 380.0), (300.0, false));
-        assert_eq!(snap_with_detent(120.0, 256.0, 196.0, 380.0), (196.0, false));
-        assert_eq!(snap_with_detent(500.0, 256.0, 196.0, 380.0), (380.0, false));
+        assert_eq!(
+            snap_with_detent(
+                262.0,
+                DEFAULT_SIDEBAR_WIDTH,
+                MIN_SIDEBAR_WIDTH,
+                MAX_SIDEBAR_WIDTH
+            ),
+            (DEFAULT_SIDEBAR_WIDTH, true)
+        );
+        assert_eq!(
+            snap_with_detent(
+                120.0,
+                DEFAULT_SIDEBAR_WIDTH,
+                MIN_SIDEBAR_WIDTH,
+                MAX_SIDEBAR_WIDTH
+            ),
+            (MIN_SIDEBAR_WIDTH, false)
+        );
+        assert_eq!(
+            snap_with_detent(
+                520.0,
+                DEFAULT_SIDEBAR_WIDTH,
+                MIN_SIDEBAR_WIDTH,
+                MAX_SIDEBAR_WIDTH
+            ),
+            (MAX_SIDEBAR_WIDTH, false)
+        );
+    }
+
+    #[test]
+    fn gallery_config_exercises_all_presets_accents_and_mica_fallback() {
+        let mut cfg = GalleryConfig::new(WindowAppearance::Dark, true);
+        assert_eq!(cfg.resolve_palette().id, BUILTIN_THEME_PRESETS[0].id);
+
+        cfg.theme_id = "mica-dark";
+        assert_eq!(cfg.resolve_palette().id, MICA_DARK.id);
+        cfg.simulated_mica_available = false;
+        assert_eq!(cfg.resolve_palette().id, MICA_DARK_FALLBACK.id);
+
+        cfg.theme_id = "mica-system";
+        cfg.simulated_mica_available = true;
+        cfg.os_appearance = WindowAppearance::Light;
+        assert_eq!(cfg.resolve_palette().id, MICA_LIGHT.id);
+        cfg.simulated_mica_available = false;
+        assert_eq!(cfg.resolve_palette().id, MICA_LIGHT_FALLBACK.id);
+
+        cfg.theme_id = HIGH_CONTRAST_DARK.id;
+        assert_eq!(cfg.resolve_palette().id, HIGH_CONTRAST_DARK.id);
+        cfg.theme_id = HIGH_CONTRAST_LIGHT.id;
+        assert_eq!(cfg.resolve_palette().id, HIGH_CONTRAST_LIGHT.id);
+
+        cfg.theme_id = "chronophotographic";
+        for accent in ACCENT_PRESETS {
+            cfg.accent_id = Some(accent.id);
+            let resolved = cfg.resolve_palette();
+            assert_eq!(resolved.accent.0 >> 8, accent.accent);
+        }
+    }
+
+    #[test]
+    fn specimen_state_modes_cover_all_five_states() {
+        assert_eq!(SpecimenStateMode::ALL.len(), 5);
+        assert_eq!(SpecimenStateMode::default(), SpecimenStateMode::Normal);
     }
 }

@@ -6,8 +6,10 @@
 mod alerts;
 mod badges_status;
 mod buttons;
+mod data_feedback;
 mod motion_sashes;
 mod navigation_inputs;
+mod overlays_menus;
 mod themes;
 
 use crate::specimen::SpecimenSection;
@@ -18,6 +20,9 @@ static BUTTONS: buttons::ButtonsSpecimen = buttons::ButtonsSpecimen;
 static BADGES_STATUS: badges_status::BadgesStatusSpecimen = badges_status::BadgesStatusSpecimen;
 static NAVIGATION_INPUTS: navigation_inputs::NavigationInputsSpecimen =
     navigation_inputs::NavigationInputsSpecimen;
+static OVERLAYS_MENUS: overlays_menus::OverlaysMenusSpecimen =
+    overlays_menus::OverlaysMenusSpecimen;
+static DATA_FEEDBACK: data_feedback::DataFeedbackSpecimen = data_feedback::DataFeedbackSpecimen;
 static MOTION_SASHES: motion_sashes::MotionSashesSpecimen = motion_sashes::MotionSashesSpecimen;
 
 const SECTIONS: &[&dyn SpecimenSection] = &[
@@ -26,6 +31,8 @@ const SECTIONS: &[&dyn SpecimenSection] = &[
     &BUTTONS,
     &BADGES_STATUS,
     &NAVIGATION_INPUTS,
+    &OVERLAYS_MENUS,
+    &DATA_FEEDBACK,
     &MOTION_SASHES,
 ];
 

@@ -1,0 +1,120 @@
+//! Virtualized data and feedback specimen section (`Spinner`, `Skeleton`, `ToastCard`, `EmptyState`).
+
+use chronophoto_ui::ChronoToastExt as _;
+use chronophoto_ui::components::actions::GridBoxedButton;
+use chronophoto_ui::components::feedback::{Skeleton, Spinner, ToastCard, ToastItem};
+use chronophoto_ui::components::indicators::{AlertBanner, GridBadge};
+use chronophoto_ui::components::layout::{EmptyState, GridKvRow, GridSectionHeader};
+use chronophoto_ui::prelude::*;
+use gpui_kit::{Context, div, px};
+
+use crate::GalleryApp;
+use crate::specimen::{SpecimenMeta, SpecimenSection};
+use crate::state::SpecimenStateMode;
+
+pub(crate) struct DataFeedbackSpecimen;
+
+impl SpecimenSection for DataFeedbackSpecimen {
+    fn meta(&self) -> SpecimenMeta {
+        SpecimenMeta {
+            id: "data-feedback",
+            title: "DATA & FEEDBACK",
+            icon: IconName::Activity,
+            count: Some(6),
+        }
+    }
+
+    fn render(&self, app: &GalleryApp, cx: &mut Context<GalleryApp>) -> AnyElement {
+        let palette = cx.chrono().palette;
+        let mode = app.specimen_state;
+
+        let body: AnyElement = match mode {
+            SpecimenStateMode::Empty => EmptyState::new("data-empty", "NO RECORDS IN ROLL")
+                .description("Empty state specimen for DataTable / Tree / VirtualList.")
+                .into_any_element(),
+            SpecimenStateMode::Loading => div()
+                .p_3()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(Spinner::new("spec-spin"))
+                        .child(GridBadge::new("LOADING").tone(BadgeTone::Accent)),
+                )
+                .child(Skeleton::new("spec-skel-1").w(px(260.0)).h(px(12.0)))
+                .child(Skeleton::lines("spec-skel-2", 2).w(px(180.0)))
+                .into_any_element(),
+            _ => {
+                let disabled = mode == SpecimenStateMode::Disabled;
+                let invalid = mode == SpecimenStateMode::Invalid;
+                div()
+                    .p_3()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .when(invalid, |el| {
+                        el.child(
+                            AlertBanner::new(
+                                "data-invalid",
+                                "Validation failed: invalid frame checksum",
+                            )
+                            .tone(AlertTone::Danger),
+                        )
+                    })
+                    .child(
+                        div()
+                            .border_1()
+                            .border_color(palette.chrome_border.hsla())
+                            .child(GridKvRow::new("Roll 042", "36 Frames · Portra 400"))
+                            .child(GridKvRow::new("Roll 043", "24 Frames · Ilford HP5")),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(Spinner::new("spec-spin-idle"))
+                            .child(
+                                GridBoxedButton::new("spec-push-toast")
+                                    .label("PUSH TOAST")
+                                    .disabled(disabled)
+                                    .on_click(cx.listener(|app, _, window, cx| {
+                                        cx.push_toast(
+                                            window,
+                                            ToastItem::new("spec-live-toast", "Sample ToastCard")
+                                                .description(
+                                                    "Pushed via ChronoToastExt::push_toast",
+                                                ),
+                                        );
+                                        app.record_action("Sample ToastCard pushed", cx);
+                                    })),
+                            ),
+                    )
+                    .child(ToastCard::new(
+                        ToastItem::new("spec-toast-card", "Export Complete")
+                            .description("Exported 36 negatives to DNG"),
+                    ))
+                    .into_any_element()
+            }
+        };
+
+        div()
+            .w_full()
+            .border_1()
+            .border_color(palette.chrome_border.hsla())
+            .bg(palette.surface_bg.hsla())
+            .flex()
+            .flex_col()
+            .child(
+                GridSectionHeader::new("DATA & FEEDBACK")
+                    .tone(GridTone::Surface)
+                    .trailing_badge(GridBadge::new(mode.label()).tone(BadgeTone::Neutral)),
+            )
+            .child(body)
+            .into_any_element()
+    }
+}

@@ -5,6 +5,7 @@
 
 mod controls;
 mod drawer_modal;
+mod modal;
 mod sections;
 mod sidebar;
 mod specimen;
@@ -13,26 +14,33 @@ mod state;
 use std::time::{Duration, Instant};
 
 use chronophoto_ui::assets::CompositeAssetSource;
+use chronophoto_ui::components::layout::{
+    ResizablePane, ResizablePaneGroup, ResizableState, StatusBar, WindowTitleBar,
+};
+use chronophoto_ui::components::menus::CommandState;
+use chronophoto_ui::components::navigation::ScrollArea;
 use chronophoto_ui::motion::{DecayPulse, InterpolatedScalar, PanelMotion};
 use chronophoto_ui::platform::{apply_window_backdrop, initial_os_appearance, mica_availability};
 use chronophoto_ui::prelude::*;
-use gpui_kit::component::TitleBar;
+use gpui_kit::base::Root;
 use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 
 use state::{
-    ActiveDrag, DEFAULT_DRAWER_HEIGHT, DEFAULT_SIDEBAR_WIDTH, GALLERY_ASSETS, GalleryConfig,
-    HeaderMenu,
+    ActiveDrag, DEFAULT_DRAWER_HEIGHT, DEFAULT_SIDEBAR_WIDTH, DiagnosticsTab, GALLERY_ASSETS,
+    GalleryConfig, HeaderMenu, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, SpecimenStateMode,
 };
 
 pub(crate) struct GalleryApp {
     pub(crate) config: GalleryConfig,
     pub(crate) active_section_id: Option<&'static str>,
+    pub(crate) diagnostics_tab: DiagnosticsTab,
+    pub(crate) specimen_state: SpecimenStateMode,
+    pub(crate) rtl: bool,
+    pub(crate) reduce_motion: bool,
     pub(crate) open_menu: Option<HeaderMenu>,
     pub(crate) last_action: Option<SharedString>,
     pub(crate) backdrop_error: Option<SharedString>,
-    pub(crate) sidebar_width: f32,
-    pub(crate) sidebar_snapped: bool,
     pub(crate) drawer_height: f32,
     pub(crate) drawer_snapped: bool,
     pub(crate) active_drag: Option<ActiveDrag>,
@@ -41,35 +49,34 @@ pub(crate) struct GalleryApp {
     pub(crate) scalar: InterpolatedScalar,
     pub(crate) animating: bool,
     pub(crate) modal_open: bool,
+    pub(crate) palette_open: bool,
     pub(crate) dropdown_selected: [bool; 3],
     pub(crate) input_state: Entity<InputState>,
     pub(crate) compact_input_state: Entity<InputState>,
+    pub(crate) sidebar_res_state: Entity<ResizableState>,
+    pub(crate) command_state: Entity<CommandState>,
 }
 
 impl GalleryApp {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let initial_mica = mica_availability().is_ok();
         let config = GalleryConfig::new(initial_os_appearance(), initial_mica);
-
-        let input_state = cx.new(|cx| {
-            let mut state = InputState::new(window, cx);
-            state.set_placeholder("Filter tokens or type sample text...", window, cx);
-            state
-        });
-        let compact_input_state = cx.new(|cx| {
-            let mut state = InputState::new(window, cx);
-            state.set_placeholder("https://example.invalid/archive.tar.zst", window, cx);
-            state
-        });
+        let input_state = cx.new(|cx| InputState::new(window, cx).placeholder("Filter tokens..."));
+        let compact_input_state =
+            cx.new(|cx| InputState::new(window, cx).placeholder("https://example.invalid/roll"));
+        let sidebar_res_state = cx.new(|_| ResizableState::default());
+        let command_state = cx.new(|cx| CommandState::new(window, cx));
 
         let mut app = Self {
             config,
             active_section_id: None,
+            diagnostics_tab: DiagnosticsTab::Telemetry,
+            specimen_state: SpecimenStateMode::Normal,
+            rtl: false,
+            reduce_motion: false,
             open_menu: None,
             last_action: None,
             backdrop_error: None,
-            sidebar_width: DEFAULT_SIDEBAR_WIDTH,
-            sidebar_snapped: true,
             drawer_height: DEFAULT_DRAWER_HEIGHT,
             drawer_snapped: true,
             active_drag: None,
@@ -78,9 +85,12 @@ impl GalleryApp {
             scalar: InterpolatedScalar::new(0.0, 10.0, 0.01),
             animating: false,
             modal_open: false,
+            palette_open: false,
             dropdown_selected: [true, false, true],
             input_state,
             compact_input_state,
+            sidebar_res_state,
+            command_state,
         };
         app.apply_theme_to_window(window, cx);
         app
@@ -121,16 +131,12 @@ impl GalleryApp {
                 let keep_going = this
                     .update(cx, |app, cx| {
                         let now = Instant::now();
-                        let panel_active = app.motion.step(now);
-                        let pulse_active = app.pulse.step(now);
-                        let scalar_active = app.scalar.step(1.0 / 60.0);
+                        let active = app.motion.step(now)
+                            || app.pulse.step(now)
+                            || app.scalar.step(1.0 / 60.0);
                         cx.notify();
-                        if !panel_active && !pulse_active && !scalar_active {
-                            app.animating = false;
-                            false
-                        } else {
-                            true
-                        }
+                        app.animating = active;
+                        active
                     })
                     .unwrap_or(false);
                 if !keep_going {
@@ -145,59 +151,43 @@ impl GalleryApp {
         let now = Instant::now();
         self.pulse.trigger(now);
         self.motion.trigger_sash_detent(now);
-        let next_target = if self.scalar.target() > 0.5 { 0.0 } else { 1.0 };
-        self.scalar.set_target(next_target);
+        self.scalar
+            .set_target(if self.scalar.target() > 0.5 { 0.0 } else { 1.0 });
         self.ensure_animation_loop(cx);
         cx.notify();
     }
 
     pub(crate) fn toggle_sidebar_preset(&mut self, cx: &mut Context<Self>) {
-        let from = self.sidebar_width;
-        let to = if (self.sidebar_width - DEFAULT_SIDEBAR_WIDTH).abs() < 4.0 {
-            320.0
-        } else {
-            DEFAULT_SIDEBAR_WIDTH
-        };
-        self.sidebar_width = to;
-        self.sidebar_snapped = (to - DEFAULT_SIDEBAR_WIDTH).abs() < 1.0;
-        self.motion.animate_sidebar(from, to);
-        self.ensure_animation_loop(cx);
-        cx.notify();
+        self.trigger_pulse(cx);
+        self.record_action("Toggled sidebar preset", cx);
     }
 
     fn render_specimen_canvas(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.chrono().palette;
         let active_id = self.active_section_id;
 
-        div()
-            .id("specimen-scroll")
+        ScrollArea::new("specimen-scroll")
             .flex_1()
             .min_w_0()
             .h_full()
-            .overflow_y_scroll()
             .bg(palette.surface_bg.hsla())
-            .p_4()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .children(
-                sections::all()
-                    .iter()
-                    .filter(|sec| match active_id {
-                        None => true,
-                        Some(id) => sec.meta().id == id,
-                    })
-                    .map(|sec| sec.render(self, cx)),
+            .child(
+                div().p_4().flex().flex_col().gap_4().children(
+                    sections::all()
+                        .iter()
+                        .filter(|sec| active_id.is_none_or(|id| sec.meta().id == id))
+                        .map(|sec| sec.render(self, cx)),
+                ),
             )
     }
 }
 
 impl Render for GalleryApp {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let now = Instant::now();
         let detent_flash = self.motion.sash_detent_flash(now);
-        let sidebar_width = self.motion.current_sidebar_width(self.sidebar_width);
         let drawer_height = self.motion.current_inspector_height(self.drawer_height);
+        let scale_pct = (self.config.ui_scale * 100.0).round() as i32;
 
         div()
             .id("gallery-root")
@@ -214,7 +204,13 @@ impl Render for GalleryApp {
                 }),
             )
             .on_key_down(cx.listener(|app, ev: &KeyDownEvent, _, cx| {
-                if ev.keystroke.key == "escape" && app.open_menu.take().is_some() {
+                if (ev.keystroke.modifiers.control || ev.keystroke.modifiers.platform)
+                    && ev.keystroke.key == "k"
+                {
+                    app.palette_open = !app.palette_open;
+                    cx.notify();
+                    cx.stop_propagation();
+                } else if ev.keystroke.key == "escape" && app.open_menu.take().is_some() {
                     cx.notify();
                     cx.stop_propagation();
                 }
@@ -225,35 +221,42 @@ impl Render for GalleryApp {
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|app, _, _, cx| {
-                    if app.active_drag.is_some() {
-                        app.active_drag = None;
-                        cx.notify();
-                    }
-                }),
-            )
-            .on_mouse_up_out(
-                MouseButton::Left,
-                cx.listener(|app, _, _, cx| {
-                    if app.active_drag.is_some() {
-                        app.active_drag = None;
+                    if app.active_drag.take().is_some() {
                         cx.notify();
                     }
                 }),
             )
             .child(self.render_controls_bar(cx))
             .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .flex()
-                    .child(self.render_sidebar(sidebar_width, cx))
-                    .child(self.render_sidebar_sash(sidebar_width, detent_flash, cx))
-                    .child(self.render_specimen_canvas(cx)),
+                div().flex_1().min_h_0().w_full().child(
+                    ResizablePaneGroup::new(&self.sidebar_res_state)
+                        .id("gallery-panes")
+                        .pane(
+                            ResizablePane::new()
+                                .default_size(px(DEFAULT_SIDEBAR_WIDTH))
+                                .min_size(px(MIN_SIDEBAR_WIDTH))
+                                .max_size(px(MAX_SIDEBAR_WIDTH))
+                                .child(self.render_sidebar(cx)),
+                        )
+                        .pane(ResizablePane::new().child(self.render_specimen_canvas(cx))),
+                ),
             )
             .child(self.render_drawer_sash(drawer_height, detent_flash, cx))
             .child(self.render_bottom_drawer(drawer_height, cx))
+            .child(
+                StatusBar::new("gallery-status")
+                    .start(self.last_action.clone().unwrap_or_else(|| "READY".into()))
+                    .center(format!(
+                        "{scale_pct}% · {} · {}",
+                        if self.rtl { "RTL" } else { "LTR" },
+                        self.specimen_state.label()
+                    ))
+                    .end("Ctrl+K Palette"),
+            )
             .when(self.modal_open, |el| el.child(self.render_modal(cx)))
+            .when(self.palette_open, |el| {
+                el.child(self.render_command_palette(cx))
+            })
     }
 }
 
@@ -261,10 +264,9 @@ fn main() {
     gpui_kit::application()
         .with_assets(CompositeAssetSource::new(GALLERY_ASSETS))
         .run(|cx| {
-            gpui_kit::init(cx);
-            let initial_os = initial_os_appearance();
-            let initial_mica = mica_availability().is_ok();
-            let initial_config = GalleryConfig::new(initial_os, initial_mica);
+            chronophoto_ui::init(cx);
+            let initial_config =
+                GalleryConfig::new(initial_os_appearance(), mica_availability().is_ok());
             let initial_palette = initial_config.resolve_palette();
             ChronoTheme::apply_with_tokens(
                 initial_palette,
@@ -276,16 +278,17 @@ fn main() {
             let window_options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,
-                    size(px(1180.0), px(780.0)),
+                    size(px(1220.0), px(820.0)),
                     cx,
                 ))),
                 window_background: initial_palette.backdrop.to_window_background(),
                 window_min_size: Some(size(px(900.0), px(600.0))),
-                ..TitleBar::window_options()
+                ..WindowTitleBar::window_options()
             };
 
             gpui_kit::open_window(window_options, cx, |window, cx| {
-                cx.new(|cx| GalleryApp::new(window, cx))
+                let view = cx.new(|cx| GalleryApp::new(window, cx));
+                cx.new(|cx| Root::new(view, window, cx))
             })
             .expect("failed to open chronophoto-ui gallery window");
         });

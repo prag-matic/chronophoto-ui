@@ -1,76 +1,43 @@
-# Authoring & Promoting Elements in `chronophoto-ui`
+# Authoring Elements in `chronophoto-ui`
 
-`chronophoto-ui` is structured so multiple downstream applications can prototype new UI elements locally and graduate them into the shared library without creating large monolithic files.
+This guide covers the conventions used across all 9 component categories in `chronophoto-ui 0.2.0`.
 
-## 1. Prototype in Your Application
+## 1. Initialization & Root Host
 
-Build new `RenderOnce` components in your project using the unified authoring prelude:
+Applications initialize once with `chronophoto_ui::init(cx)` and wrap their root view in `gpui_kit::base::Root`. `ChronoRootPlugin` keeps `window.rem_size()` synchronized with `ThemeTypography.ui_scale` (`0.75..=2.00`) and mounts the `Announcer` live region and `ToastStack`.
 
-```rust
-use chronophoto_ui::prelude::*;
+## 2. `Styled` & Style Refinement
 
-#[derive(IntoElement)]
-pub struct TelemetryCard {
-    id: ElementId,
-    title: SharedString,
-}
+Every component owns a `style: StyleRefinement` field, implements `gpui_kit::Styled`, and applies `.refine_style(&self.style)` on its root container **last** (after default sizing, padding, and borders) so downstream callers can override layout without wrapping extra `div`s.
 
-impl RenderOnce for TelemetryCard {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let chrono = cx.chrono();
-        let palette = &chrono.palette;
-        let mono = resolve_mono_font(cx);
-
-        div()
-            .id(self.id)
-            .bg(palette.surface_bg.hsla())
-            .border_1()
-            .border_color(palette.surface_border.hsla())
-            .rounded(chrono.tokens.radii.control)
-            .p(chrono.tokens.spacing.md)
-            .font_family(mono)
-            .text_size(chrono.typography.scale(chrono.tokens.typography.body))
-            .text_color(palette.surface_text.hsla())
-            .child(self.title)
+```rust,ignore
+impl Styled for MyComponent {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
     }
 }
 ```
 
-Because `chronophoto_ui::prelude::*` exports the exact same tokens, palette roles, tone enums (`GridTone`, `BadgeTone`, `AlertTone`, etc.), callback aliases (`ClickHandler`, `MouseDownHandler`, `DoubleClickHandler`), and font helpers (`resolve_mono_font`) used internally, your prototype needs minimal edits when promoted.
+## 3. Three-Tier `ElementId` Strategy
 
-## 2. Promote into `chronophoto-ui`
+Deterministic `ElementId`s are required for keyed focus state, roving tabindex, and `ElementSnapshot` testing:
 
-Use `cargo xtask new-element` to scaffold a clean file in `src/components/<category>/`:
+1. **Caller-supplied `id`:** Interactive constructors take `id: impl Into<ElementId>` (e.g., `GridBoxedButton::new("save-btn")`).
+2. **State-backed `Entity<S>`:** Stateful controls (`Select`, `Combobox`, `VirtualList`) derive a fallback ID from `("prefix", state.entity_id().as_u64())` and allow overriding via `.id(...)`.
+3. **Internal sub-elements:** Child parts compose tuple IDs from the parent ID (e.g., `(parent_id.clone(), "tab-0")`, `(parent_id, "close-0")`).
 
-```sh
-# Add to an existing category (actions, indicators, navigation, forms, layout, overlays)
-cargo xtask new-element layout TelemetryCard --specimen
+## 4. `ControlSized` & `24px` Interactive Floor
 
-# Or create a brand-new category (e.g. charts, data_grid)
-cargo xtask new-element charts IntervalSparkline --specimen
-```
+Controls implement `ControlSized` (`.xs()`, `.sm()`, `.md()`, `.lg()`). Interactive targets must maintain at least `24px` height/width at `100%` scale (WCAG 2.5.8) and scale proportionally via `cx.chrono().typography.scale(...)` up to `200%` (`ui_scale = 2.0`).
 
-If you created a new category:
-1. Add its Cargo feature flag in `Cargo.toml` (e.g., `components-charts = []`) and include it in `full` (or `components-core` if universal).
-2. Add `#[cfg(feature = "components-<category>")] pub mod <category>;` to `src/components/mod.rs`.
-3. Register the generated specimen in `examples/gallery/sections/mod.rs`.
+## 5. `A11yExt`, Focus Rings, & `GridTooltip`
 
-## 3. Extending Designs (Palettes & Tokens)
+- Expose semantic roles and live state via `A11yExt` / `write_a11y_info` (`Role::Button`, `Role::Tab`, `Role::Alert`, etc.).
+- Use `FocusRing::rail()` for flush table-grid cells (`0px` layout shift) and `FocusRing::outer_halo()` for standalone bordered controls.
+- Use `GridTooltip` (or `.tooltip(...)` on buttons) so tooltips render at `LayerPriority::TOOLTIP` with keyboard shortcut hints (`Kbd`).
+- Use logical spacing and directional helpers (`CellBorder::{Start, End}`, `flex_row_dir(cx)`, `inset_s(...)`) so `LayoutDirection::Rtl` mirrors automatically.
 
-- **New built-in palettes:** Add a preset file or entry under `src/palette/presets/` and include it in `BUILTIN_OPAQUE_THEMES` / `BUILTIN_THEME_PRESETS`. The contrast tests in `src/palette/presets/wcag_tests.rs` automatically enforce WCAG `>= 4.5:1` / `>= 3.0:1` bounds.
-- **Per-app palettes & accents without modifying the library:** Use `ThemeCatalog::new().with_palettes(...).with_presets(...).with_accents(...)` with `apply_theme_with_catalog(...)`.
-- **Density / geometry variants:** Pass `DesignTokens::COMPACT` or a custom `DesignTokens` struct to `ChronoTheme::apply_with_tokens(...)`.
+## 6. File Size Budget & Doc-Tests
 
-## 4. Keep Files Small
-
-Run the full verification suite plus the file-size budget check before opening a PR:
-
-```sh
-cargo fmt --all -- --check
-cargo test
-cargo test --no-default-features
-cargo test --features test-support
-cargo check --examples --features inspector
-cargo clippy --all-targets -- -D warnings
-cargo xtask check-size
-```
+- Every `.rs` file in `src/` and `examples/` must stay within the `300`-line `cargo xtask check-size` budget.
+- Every public `Component` and `*State` type must include a `/// # Examples` doc-test that compiles cleanly under `cargo test --doc` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`.

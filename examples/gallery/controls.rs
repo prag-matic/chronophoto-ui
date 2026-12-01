@@ -2,11 +2,12 @@
 
 use chronophoto_ui::components::actions::GridCellButton;
 use chronophoto_ui::components::indicators::{GridBadge, GridStatusDot};
-use chronophoto_ui::components::layout::BrandPlate;
+use chronophoto_ui::components::layout::{BrandPlate, WindowTitleBar};
+use chronophoto_ui::components::menus::{CommandItem, CommandPalette};
 use chronophoto_ui::components::navigation::{GridCheckOptionRow, GridDropdownSurface};
 use chronophoto_ui::palette::{ACCENT_PRESETS, BUILTIN_THEME_PRESETS, ThemeBadge};
 use chronophoto_ui::prelude::*;
-use gpui_kit::component::TitleBar;
+use gpui_kit::base::LayoutDirection;
 use gpui_kit::{relative, *};
 
 use crate::GalleryApp;
@@ -26,69 +27,70 @@ impl GalleryApp {
             .and_then(|id| ACCENT_PRESETS.iter().find(|a| a.id == id))
             .map_or("Preset Default", |a| a.name);
 
-        TitleBar::new()
-            .bg(palette.titlebar_bg.hsla())
-            .border_color(palette.chrome_border.hsla())
-            .child(
+        WindowTitleBar::new("gallery-titlebar")
+            .start(BrandPlate::new("CHRONOPHOTO GALLERY").logo_icon(GalleryIcon::BrandMark))
+            .end(
                 div()
-                    .flex_1()
                     .h_full()
                     .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .child(BrandPlate::new("CHRONOPHOTO GALLERY").logo_icon(GalleryIcon::BrandMark))
-                    .child(
-                        div()
-                            .h_full()
-                            .flex()
-                            .items_stretch()
-                            .when(cfg!(feature = "inspector"), |el| {
-                                el.child(
-                                    GridBadge::new("INSPECTOR")
-                                        .tone(BadgeTone::Accent)
-                                        .into_flush_cell(palette.chrome_border.hsla(), cx),
-                                )
-                            })
-                            .child(self.render_theme_picker(theme_label, cx))
-                            .child(self.render_accent_picker(accent_label, cx))
-                            .child({
-                                let btn = GridCellButton::new("toggle-density")
-                                    .label("COMPACT")
-                                    .tooltip("Toggle compact spacing and metrics")
-                                    .tone(GridTone::Chrome)
-                                    .border(CellBorder::Start)
-                                    .on_click(cx.listener(|app, _, window, cx| {
-                                        app.open_menu = None;
-                                        app.config.tokens =
-                                            if app.config.tokens == DesignTokens::COMPACT {
-                                                DesignTokens::CHRONO_DEFAULT
-                                            } else {
-                                                DesignTokens::COMPACT
-                                            };
-                                        app.apply_theme_to_window(window, cx);
-                                        app.record_action("Toggled density tokens", cx);
-                                    }));
-                                if is_compact {
-                                    btn.rest_bg(palette.surface_selected.hsla())
-                                        .rest_fg(palette.accent.hsla())
+                    .items_stretch()
+                    .when(cfg!(feature = "inspector"), |el| {
+                        el.child(
+                            GridBadge::new("INSPECTOR")
+                                .tone(BadgeTone::Accent)
+                                .into_flush_cell(palette.chrome_border.hsla(), cx),
+                        )
+                    })
+                    .child(self.render_theme_picker(theme_label, cx))
+                    .child(self.render_accent_picker(accent_label, cx))
+                    .child({
+                        let btn = GridCellButton::new("toggle-density")
+                            .label("COMPACT")
+                            .tooltip("Toggle compact spacing and metrics")
+                            .tone(GridTone::Chrome)
+                            .border(CellBorder::Start)
+                            .on_click(cx.listener(|app, _, window, cx| {
+                                app.open_menu = None;
+                                app.config.tokens = if app.config.tokens == DesignTokens::COMPACT {
+                                    DesignTokens::CHRONO_DEFAULT
                                 } else {
-                                    btn
-                                }
-                            })
-                            .child(
-                                GridCellButton::new("open-modal")
-                                    .icon(IconName::Square)
-                                    .label("MODAL")
-                                    .tooltip("Open ModalPlate specimen (Esc or scrim to close)")
-                                    .tone(GridTone::Primary)
-                                    .border(CellBorder::Start)
-                                    .on_click(cx.listener(|app, _, _, cx| {
-                                        app.open_menu = None;
-                                        app.modal_open = true;
-                                        cx.notify();
-                                    })),
-                            ),
+                                    DesignTokens::COMPACT
+                                };
+                                app.apply_theme_to_window(window, cx);
+                                app.record_action("Toggled density tokens", cx);
+                            }));
+                        if is_compact {
+                            btn.rest_bg(palette.surface_selected.hsla())
+                                .rest_fg(palette.accent.hsla())
+                        } else {
+                            btn
+                        }
+                    })
+                    .child(
+                        GridCellButton::new("open-palette")
+                            .icon(IconName::Search)
+                            .label("CTRL+K")
+                            .tooltip("Open CommandPalette (Ctrl+K / Cmd+K)")
+                            .tone(GridTone::Chrome)
+                            .border(CellBorder::Start)
+                            .on_click(cx.listener(|app, _, _, cx| {
+                                app.open_menu = None;
+                                app.palette_open = true;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        GridCellButton::new("open-modal")
+                            .icon(IconName::Square)
+                            .label("MODAL")
+                            .tooltip("Open ModalPlate specimen (Esc or scrim to close)")
+                            .tone(GridTone::Primary)
+                            .border(CellBorder::Start)
+                            .on_click(cx.listener(|app, _, _, cx| {
+                                app.open_menu = None;
+                                app.modal_open = true;
+                                cx.notify();
+                            })),
                     ),
             )
     }
@@ -236,5 +238,56 @@ impl GalleryApp {
                 .with_priority(20),
             )
         })
+    }
+
+    pub(crate) fn render_command_palette(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity().clone();
+        let all_sections = crate::sections::all();
+        let section_count = all_sections.len();
+        let mut palette = CommandPalette::modal(
+            "gallery-cmd-palette",
+            &self.command_state,
+            self.palette_open,
+        )
+        .placeholder("Jump to specimen or toggle calibration...");
+        for sec in all_sections {
+            let meta = sec.meta();
+            palette = palette.item(CommandItem::new().label(format!("Jump to {}", meta.title)));
+        }
+        palette = palette
+            .item(CommandItem::new().label("Show All Specimens"))
+            .item(CommandItem::new().label("Toggle RTL Layout"))
+            .item(CommandItem::new().label("Push Sample Toast"));
+
+        let entity_close = entity.clone();
+        palette
+            .on_close(move |_, cx| {
+                entity_close.update(cx, |app, cx| {
+                    app.palette_open = false;
+                    cx.notify();
+                });
+            })
+            .on_confirm(move |idx, window, cx| {
+                entity.update(cx, |app, cx| {
+                    app.palette_open = false;
+                    if idx.row < section_count {
+                        app.active_section_id = Some(crate::sections::all()[idx.row].meta().id);
+                    } else if idx.row == section_count {
+                        app.active_section_id = None;
+                    } else if idx.row == section_count + 1 {
+                        app.rtl = !app.rtl;
+                        let dir = if app.rtl {
+                            LayoutDirection::Rtl
+                        } else {
+                            LayoutDirection::Ltr
+                        };
+                        dir.set_global(cx);
+                        window.refresh();
+                    } else {
+                        app.record_action("Triggered toast from CommandPalette", cx);
+                    }
+                    cx.notify();
+                });
+            })
     }
 }
