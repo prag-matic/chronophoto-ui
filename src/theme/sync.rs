@@ -93,6 +93,17 @@ pub(super) fn sync_gpui_kit_theme(
         theme.button_primary_active = palette.accent_active.hsla();
         theme.button_primary_foreground = palette.accent_foreground.hsla();
 
+        theme.table = palette.surface_bg.hsla();
+        theme.table_active = palette.surface_selected.hsla();
+        theme.table_active_border = palette.accent.hsla();
+        theme.table_even = palette.surface_bg.hsla();
+        theme.table_head = palette.surface_header_bg.hsla();
+        theme.table_head_foreground = palette.chrome_muted.hsla();
+        theme.table_foot = palette.chrome_bg.hsla();
+        theme.table_foot_foreground = palette.chrome_muted.hsla();
+        theme.table_hover = palette.surface_hover.hsla();
+        theme.table_row_border = palette.surface_border.hsla();
+
         theme.button_secondary = palette.chrome_elevated.hsla();
         theme.button_secondary_hover = palette.chrome_hover.hsla();
         theme.button_secondary_active = palette.surface_selected.hsla();

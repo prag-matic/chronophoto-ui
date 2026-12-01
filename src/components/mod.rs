@@ -1,16 +1,14 @@
-//! Modular `RenderOnce` UI primitives, layouts, forms, navigation, and overlays.
+//! Modular `RenderOnce` UI primitives, layouts, forms, navigation, overlays, menus, and data.
 //!
-//! Each category is gated by an individual Cargo feature (`components-actions`,
-//! `components-indicators`, `components-navigation`, `components-forms`,
-//! `components-layout`, `components-overlays`), all bundled under `components-core`.
-//!
-//! Every component reads [`crate::theme::ChronoTheme`] via `cx.chrono()` inside
-//! [`gpui_kit::RenderOnce::render`], keeping call sites free of manual palette or font arguments.
+//! Each category is gated by an individual Cargo feature bundled under `components-core`,
+//! reading [`crate::theme::ChronoTheme`] via `cx.chrono()` inside [`gpui_kit::RenderOnce::render`].
 
 pub mod shared;
 
 #[cfg(feature = "components-actions")]
 pub mod actions;
+#[cfg(feature = "components-data")]
+pub mod data;
 #[cfg(feature = "components-forms")]
 pub mod forms;
 #[cfg(feature = "components-indicators")]
@@ -26,6 +24,8 @@ pub mod overlays;
 
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod actions_indicators_tests;
+#[cfg(all(test, feature = "test-support", feature = "components-core"))]
+mod data_p1_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod forms_p1_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]

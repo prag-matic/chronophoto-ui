@@ -2,7 +2,8 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{App, ClickEvent, MouseDownEvent, SharedString, Window};
+use gpui_kit::base::{Scrollbar, ScrollbarHandle, ScrollbarMode};
+use gpui_kit::{App, Axis, ClickEvent, MouseDownEvent, SharedString, Window, px};
 
 use crate::theme::ChronoAppExt;
 
@@ -31,4 +32,29 @@ pub fn resolve_mono_font(cx: &App) -> SharedString {
 /// `gpui_kit::component::Theme`.
 pub fn resolve_sans_font(cx: &App) -> SharedString {
     cx.chrono().resolve_sans_font(cx)
+}
+
+/// Renders a `0px` square-thumb `gpui_base::Scrollbar` synced to `ChronoTheme`.
+#[allow(dead_code)]
+pub(crate) fn chrono_scrollbar<H: ScrollbarHandle + Clone>(
+    handle: &H,
+    axis: Axis,
+    mode: ScrollbarMode,
+    cx: &App,
+) -> Scrollbar {
+    let palette = cx.chrono().palette;
+    let bar = match axis {
+        Axis::Vertical => Scrollbar::vertical(handle),
+        Axis::Horizontal => Scrollbar::horizontal(handle),
+    };
+    bar.mode(mode).styles(move |s| {
+        s.track(|t| t.bg(palette.chrome_bg.hsla().opacity(0.35)))
+            .thumb(|t| {
+                t.bg(palette.chrome_border.hsla())
+                    .radius(px(0.0))
+                    .width(px(6.0))
+            })
+            .thumb_hover(|t| t.bg(palette.accent.hsla()).radius(px(0.0)).width(px(8.0)))
+            .thumb_active(|t| t.bg(palette.accent.hsla()).radius(px(0.0)).width(px(8.0)))
+    })
 }

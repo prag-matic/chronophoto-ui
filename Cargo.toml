@@ -18,6 +18,7 @@ components-core = [
     "components-layout",
     "components-overlays",
     "components-menus",
+    "components-data",
 ]
 components-actions = []
 components-indicators = ["components-actions"]
@@ -26,6 +27,7 @@ components-forms = ["components-indicators", "components-navigation", "component
 components-layout = ["components-indicators"]
 components-overlays = ["components-actions", "components-navigation"]
 components-menus = ["components-actions", "components-forms", "components-navigation", "components-overlays"]
+components-data = ["components-indicators", "components-layout"]
 full = ["mica", "components-core"]
 
 test-support = ["gpui-kit/test-support"]

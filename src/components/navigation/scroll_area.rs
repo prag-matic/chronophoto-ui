@@ -1,11 +1,11 @@
 //! `0px` square-thumb [`Scrollbar`] and non-shifting [`ScrollArea`] overlay.
 
-use gpui_kit::base::{Scrollbar as BaseScrollbar, ScrollbarHandle, StyledExt as _};
+use gpui_kit::base::{ScrollbarHandle, StyledExt as _};
 use gpui_kit::*;
 
 pub use gpui_kit::base::ScrollbarMode;
 
-use crate::theme::ChronoAppExt;
+use crate::components::shared::chrono_scrollbar;
 
 /// `0px` square-thumb scrollbar syncing `gpui_base::Scrollbar` to [`crate::theme::ChronoTheme`].
 ///
@@ -51,21 +51,7 @@ impl<H: ScrollbarHandle + Clone> Scrollbar<H> {
 
 impl<H: ScrollbarHandle + Clone> RenderOnce for Scrollbar<H> {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let palette = cx.chrono().palette;
-        let bar = match self.axis {
-            Axis::Vertical => BaseScrollbar::vertical(&self.handle),
-            Axis::Horizontal => BaseScrollbar::horizontal(&self.handle),
-        };
-        bar.mode(self.mode).styles(move |s| {
-            s.track(|t| t.bg(palette.chrome_bg.hsla().opacity(0.35)))
-                .thumb(|t| {
-                    t.bg(palette.chrome_border.hsla())
-                        .radius(px(0.0))
-                        .width(px(6.0))
-                })
-                .thumb_hover(|t| t.bg(palette.accent.hsla()).radius(px(0.0)).width(px(8.0)))
-                .thumb_active(|t| t.bg(palette.accent.hsla()).radius(px(0.0)).width(px(8.0)))
-        })
+        chrono_scrollbar(&self.handle, self.axis, self.mode, cx)
     }
 }
 
