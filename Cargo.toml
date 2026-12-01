@@ -19,7 +19,7 @@ components-core = [
     "components-overlays",
 ]
 components-actions = []
-components-indicators = []
+components-indicators = ["components-actions"]
 components-navigation = []
 components-forms = []
 components-layout = []

@@ -23,6 +23,8 @@ pub mod navigation;
 pub mod overlays;
 
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
+mod actions_indicators_tests;
+#[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod hardening_tests;
 
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
@@ -35,7 +37,9 @@ mod gpui_tests {
     use super::layout::{BrandPlate, GridKvRow, GridSectionHeader, SashAxis, SplitSash};
     use super::navigation::{GridCheckOptionRow, GridDropdownSurface, GridNavRow};
     use super::overlays::{GridModalFooter, ModalBackdrop, ModalPlate};
-    use super::shared::{AlertTone, BadgeTone, CellBorder, GridTone, NavRowTone};
+    use super::shared::{
+        AlertTone, BadgeTone, CellBorder, ControlSized as _, GridTone, NavRowTone,
+    };
     use crate::theme::apply_theme;
     use gpui_kit::assets::{IconName, IconNamed};
     use gpui_kit::component::input::InputState;
@@ -98,8 +102,7 @@ mod gpui_tests {
                             GridBoxedButton::new("btn-boxed")
                                 .icon(IconName::Plus)
                                 .label("Add")
-                                .height(px(30.0))
-                                .compact(true),
+                                .md(),
                         )
                         .child(
                             GridNavRow::new("nav-all", IconName::Folder, "ALL")
@@ -114,9 +117,9 @@ mod gpui_tests {
                             GridDropdownSurface::new("dd")
                                 .child(GridCheckOptionRow::new("opt-1", "Option 1").selected(true)),
                         )
-                        .child(GridProgressTrack::new().height(px(8.0)))
+                        .child(GridProgressTrack::new("progress-sample").height(px(8.0)))
                         .child(
-                            AlertBanner::new("Something failed")
+                            AlertBanner::new("alert-sample", "Something failed")
                                 .tone(AlertTone::Danger)
                                 .action(
                                     GridCellButton::new("dismiss")
@@ -153,23 +156,19 @@ mod gpui_tests {
         use gpui_kit::{Bounds, Context, FocusHandle, Render, Styled, Window};
         use std::sync::{Arc, Mutex};
 
-        cx.update(|cx| gpui_kit::init(cx));
-        let focus_first = cx.update(|cx| cx.focus_handle());
-        let captured: Arc<
+        type Pair = Arc<
             Mutex<(
                 Option<Bounds<gpui_kit::Pixels>>,
                 Option<Bounds<gpui_kit::Pixels>>,
             )>,
-        > = Arc::default();
+        >;
+        cx.update(|cx| gpui_kit::init(cx));
+        let focus_first = cx.update(|cx| cx.focus_handle());
+        let captured: Pair = Arc::default();
 
         struct RowProbe {
             focus_first: FocusHandle,
-            captured: Arc<
-                Mutex<(
-                    Option<Bounds<gpui_kit::Pixels>>,
-                    Option<Bounds<gpui_kit::Pixels>>,
-                )>,
-            >,
+            captured: Pair,
         }
 
         impl Render for RowProbe {
@@ -261,7 +260,7 @@ mod gpui_tests {
                         div()
                             .on_prepaint(move |b, _, _| c1.lock().unwrap().0 = Some(b))
                             .child(
-                                AlertBanner::new("With action")
+                                AlertBanner::new("banner-with-action", "With action")
                                     .tone(AlertTone::Danger)
                                     .action_cell(GridCellButton::new("retry").label("RETRY")),
                             ),
@@ -269,7 +268,10 @@ mod gpui_tests {
                     .child(
                         div()
                             .on_prepaint(move |b, _, _| c2.lock().unwrap().1 = Some(b))
-                            .child(AlertBanner::new("No action").tone(AlertTone::Accent)),
+                            .child(
+                                AlertBanner::new("banner-no-action", "No action")
+                                    .tone(AlertTone::Accent),
+                            ),
                     )
             }
         }

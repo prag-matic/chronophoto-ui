@@ -1,5 +1,6 @@
 //! Circular or square status indicator dot primitive with optional non-color text/tooltip cue.
 
+use gpui_kit::base::{LogicalStyledExt as _, StyledExt as _, TestSupportExt as _};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
@@ -7,9 +8,24 @@ use crate::components::shared::{GridTooltipExt as _, resolve_mono_font};
 use crate::theme::ChronoAppExt;
 
 /// Square or circular status indicator mark with optional text label and tooltip.
+///
+/// # Examples
+///
+/// ```
+/// use chronophoto_ui::prelude::*;
+/// use chronophoto_ui::components::indicators::GridStatusDot;
+///
+/// let dot = GridStatusDot::new(gpui_kit::green())
+///     .id("link-status")
+///     .size(10.0)
+///     .label("ONLINE")
+///     .mr_2();
+/// let _ = dot;
+/// ```
 #[derive(IntoElement)]
 pub struct GridStatusDot {
-    id: ElementId,
+    id: Option<ElementId>,
+    style: StyleRefinement,
     color: Hsla,
     size_px: f32,
     round: bool,
@@ -21,7 +37,8 @@ impl GridStatusDot {
     /// Creates a new [`GridStatusDot`] with the given `color` (default `8px`, `0px` square cell).
     pub fn new(color: Hsla) -> Self {
         Self {
-            id: "status-dot".into(),
+            id: None,
+            style: StyleRefinement::default(),
             color,
             size_px: 8.0,
             round: false,
@@ -30,13 +47,13 @@ impl GridStatusDot {
         }
     }
 
-    /// Overrides the element ID (useful when multiple dots carry tooltips).
+    /// Assigns an optional element ID (useful when multiple dots carry tooltips or test assertions).
     pub fn id(mut self, id: impl Into<ElementId>) -> Self {
-        self.id = id.into();
+        self.id = Some(id.into());
         self
     }
 
-    /// Sets the dot width and height in logical pixels (default `8.0`).
+    /// Sets the dot width and height in logical pixels (default `8.0`), scaled by `ui_scale`.
     pub fn size(mut self, size_px: f32) -> Self {
         self.size_px = size_px;
         self
@@ -61,32 +78,45 @@ impl GridStatusDot {
     }
 }
 
+impl Styled for GridStatusDot {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
 impl RenderOnce for GridStatusDot {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let dot = div()
-            .w(px(self.size_px))
-            .h(px(self.size_px))
-            .flex_shrink_0()
-            .bg(self.color);
-        let dot = if self.round {
-            dot.rounded(px(self.size_px / 2.0))
-        } else {
-            dot
+        let (dot_size, text_size, text_col) = {
+            let chrono = cx.chrono();
+            (
+                chrono.typography.scale(px(self.size_px)),
+                chrono
+                    .typography
+                    .scale_token(chrono.tokens.typography.micro),
+                chrono.palette.chrome_text.hsla(),
+            )
         };
+        let dot = div()
+            .w(dot_size)
+            .h(dot_size)
+            .flex_shrink_0()
+            .bg(self.color)
+            .when(self.round, |el| el.rounded(dot_size * 0.5));
 
         if self.label.is_none() && self.tooltip.is_none() {
-            return dot.into_any_element();
+            let styled = dot.refine_style(&self.style);
+            return match self.id {
+                Some(id) => styled.id(id).test_support().into_any_element(),
+                None => styled.into_any_element(),
+            };
         }
 
-        let chrono = cx.chrono();
-        let text_size = chrono.typography.scale(chrono.tokens.typography.micro.size);
-        let text_col = chrono.palette.chrome_text.hsla();
         let mono = resolve_mono_font(cx);
-
-        div()
-            .id(self.id)
+        let has_explicit_id = self.id.is_some();
+        let row = div()
+            .id(self.id.unwrap_or_else(|| "status-dot".into()))
             .min_w_0()
-            .flex()
+            .flex_row_dir(cx)
             .items_center()
             .gap_1p5()
             .when_some(self.tooltip, |el, tip| el.grid_tooltip(tip))
@@ -102,6 +132,12 @@ impl RenderOnce for GridStatusDot {
                         .child(text),
                 )
             })
-            .into_any_element()
+            .refine_style(&self.style);
+
+        if has_explicit_id {
+            row.test_support().into_any_element()
+        } else {
+            row.into_any_element()
+        }
     }
 }

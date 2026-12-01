@@ -1,10 +1,12 @@
-//! Full-width semantic alert strip with leading icon and trailing action cells.
+//! Full-width semantic alert strip backed by [`LiveRegion`].
 
 use gpui_kit::assets::IconNamed;
+use gpui_kit::base::{LogicalStyledExt as _, StyledExt as _};
 use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
+use crate::a11y::{Live, LiveRegion};
 use crate::components::actions::GridCellButton;
 use crate::components::shared::{AlertTone, GridTooltipExt as _, resolve_mono_font};
 use crate::theme::ChronoAppExt;
@@ -14,11 +16,25 @@ enum AlertActionItem {
     Custom(AnyElement),
 }
 
-/// Full-width semantic alert strip (`Danger`, `Success`, or `Accent`) with leading icon,
-/// truncated monospace message, optional tooltip, and trailing action cells.
+/// Full-width semantic alert strip (`Danger`, `Warning`, `Success`, `Info`, or `Accent`)
+/// with live-region AccessKit semantics (`Assertive` for `Danger|Warning`, `Polite` otherwise),
+/// logical RTL layout, and trailing action cells.
+///
+/// # Examples
+///
+/// ```
+/// use chronophoto_ui::prelude::*;
+/// use chronophoto_ui::components::indicators::AlertBanner;
+///
+/// let banner = AlertBanner::new("disk-warning", "Low disk space")
+///     .tone(AlertTone::Warning)
+///     .on_surface(true);
+/// let _styled = banner.my_2();
+/// ```
 #[derive(IntoElement)]
 pub struct AlertBanner {
     id: ElementId,
+    style: StyleRefinement,
     tone: AlertTone,
     on_surface: bool,
     icon_path: Option<SharedString>,
@@ -28,10 +44,11 @@ pub struct AlertBanner {
 }
 
 impl AlertBanner {
-    /// Creates a new [`AlertBanner`] displaying `message` (defaults to [`AlertTone::Danger`]).
-    pub fn new(message: impl Into<SharedString>) -> Self {
+    /// Creates a new [`AlertBanner`] with `id` and `message` (defaults to [`AlertTone::Danger`]).
+    pub fn new(id: impl Into<ElementId>, message: impl Into<SharedString>) -> Self {
         Self {
-            id: "alert-banner".into(),
+            id: id.into(),
+            style: StyleRefinement::default(),
             tone: AlertTone::Danger,
             on_surface: false,
             icon_path: None,
@@ -41,13 +58,7 @@ impl AlertBanner {
         }
     }
 
-    /// Overrides the banner element ID.
-    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
-        self.id = id.into();
-        self
-    }
-
-    /// Sets the semantic alert tone.
+    /// Sets the semantic alert tone (`Danger`, `Warning`, `Success`, `Info`, or `Accent`).
     pub fn tone(mut self, tone: AlertTone) -> Self {
         self.tone = tone;
         self
@@ -91,6 +102,12 @@ impl AlertBanner {
     }
 }
 
+impl Styled for AlertBanner {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
 impl ParentElement for AlertBanner {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
         self.actions
@@ -99,29 +116,41 @@ impl ParentElement for AlertBanner {
 }
 
 impl RenderOnce for AlertBanner {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let chrono = cx.chrono();
-        let palette = &chrono.palette;
-        let body_size = chrono.typography.scale(chrono.tokens.typography.body.size);
-        let strip_height = chrono.typography.scale(px(32.0));
-        let pad_md = chrono.tokens.spacing.md;
-        let pad_sm = chrono.tokens.spacing.sm;
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (palette, body_token, body_size, strip_height, icon_size, pad_md, pad_sm) = {
+            let chrono = cx.chrono();
+            let body = chrono.tokens.typography.body;
+            (
+                chrono.palette,
+                body,
+                chrono.typography.scale_token(body),
+                chrono.typography.scale(px(32.0)),
+                chrono.typography.scale(px(14.0)),
+                chrono.tokens.spacing.md,
+                chrono.tokens.spacing.sm,
+            )
+        };
         let mono = resolve_mono_font(cx);
 
-        let bg = self.tone.surface_bg(palette);
-        let accent = self.tone.accent_color(palette);
+        let bg = self.tone.surface_bg(&palette);
+        let accent = self.tone.accent_color(&palette);
         let icon_path = self
             .icon_path
             .unwrap_or_else(|| self.tone.default_icon().path());
-
         let text_color = if self.on_surface {
             palette.surface_text.hsla()
         } else {
             palette.chrome_text.hsla()
         };
+        let live = if matches!(self.tone, AlertTone::Danger | AlertTone::Warning) {
+            Live::Assertive
+        } else {
+            Live::Polite
+        };
+
         let tip = self.tooltip.unwrap_or_else(|| self.message.clone());
-        let action_rest_bg = self.tone.action_rest_bg(palette);
-        let action_hover_bg = self.tone.action_hover_bg(palette);
+        let action_rest_bg = self.tone.action_rest_bg(&palette);
+        let action_hover_bg = self.tone.action_hover_bg(&palette);
         let has_actions = !self.actions.is_empty();
         let rendered_actions: Vec<AnyElement> = self
             .actions
@@ -134,22 +163,25 @@ impl RenderOnce for AlertBanner {
             })
             .collect();
 
-        div()
-            .h(strip_height)
-            .pl(pad_md)
-            .when(!has_actions, |el| el.pr(pad_md))
+        let msg_id = (self.id.clone(), "msg");
+        let region = LiveRegion::new(self.id, live)
+            .label(self.message.clone())
+            .min_h(strip_height)
+            .ps(pad_md, cx)
+            .when(!has_actions, |el| el.pe(pad_md, cx))
             .bg(bg)
             .border_1()
             .border_color(accent)
-            .flex()
-            .items_center()
+            .flex_row_dir(cx)
+            .items_stretch()
             .justify_between()
             .gap(pad_sm)
             .child(
                 div()
-                    .id(self.id)
+                    .id(msg_id)
                     .flex_1()
-                    .flex()
+                    .py_1()
+                    .flex_row_dir(cx)
                     .items_center()
                     .gap(pad_sm)
                     .min_w_0()
@@ -157,17 +189,19 @@ impl RenderOnce for AlertBanner {
                     .child(
                         Icon::default()
                             .path(icon_path)
-                            .size(px(14.0))
+                            .size(icon_size)
+                            .flex_shrink_0()
                             .text_color(accent),
                     )
                     .child(
                         div()
+                            .flex_1()
+                            .min_w_0()
                             .font_family(mono)
                             .text_size(body_size)
-                            .line_height(relative(1.33))
+                            .line_height(relative(body_token.line_height))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(text_color)
-                            .truncate()
                             .child(self.message),
                     ),
             )
@@ -176,12 +210,14 @@ impl RenderOnce for AlertBanner {
                     div()
                         .h_full()
                         .flex_shrink_0()
-                        .border_l_1()
+                        .border_s(px(1.0), cx)
                         .border_color(accent)
-                        .flex()
+                        .flex_row_dir(cx)
                         .items_center()
                         .children(rendered_actions),
                 )
             })
+            .refine_style(&self.style);
+        RenderOnce::render(region, window, cx)
     }
 }

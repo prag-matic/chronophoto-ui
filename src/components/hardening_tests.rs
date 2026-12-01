@@ -288,7 +288,7 @@ fn extreme_text_i18n_and_invalid_input_row_render_cleanly(cx: &mut TestAppContex
                             .disabled(true)
                             .error_message("Endpoint unreachable — check TLS certificate or retry later"),
                     )
-                    .child(AlertBanner::new(self.1).tone(AlertTone::Danger))
+                    .child(AlertBanner::new("stress-alert", self.1).tone(AlertTone::Danger))
                     .child(ModalPlate::new(px(440.0)).child(div().child(self.1)))
             }
         }

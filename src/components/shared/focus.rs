@@ -3,7 +3,7 @@
 use gpui_kit::base::{FocusableExt, LogicalStyledExt};
 use gpui_kit::{
     App, ElementId, Empty, FocusHandle, Hsla, InteractiveElement, IntoElement, ParentElement,
-    Pixels, RenderOnce, Stateful, Styled, Window, div, px,
+    Pixels, RenderOnce, Styled, Window, div, px,
 };
 
 use crate::palette::ThemePalette;
@@ -201,12 +201,12 @@ pub(crate) fn resolve_focus_handle(
 
 #[allow(dead_code)]
 pub(crate) fn apply_interactive_focus<E: InteractiveElement>(
-    el: Stateful<E>,
+    el: E,
     focus_handle: &FocusHandle,
     tab_stop: bool,
     disabled: bool,
     window: &Window,
-) -> Stateful<E> {
+) -> E {
     if !disabled || focus_handle.is_focused(window) {
         el.track_focus(
             &focus_handle

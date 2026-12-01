@@ -81,7 +81,7 @@ impl SpecimenSection for MotionSashesSpecimen {
                             ),
                     )
                     .child(
-                        GridProgressTrack::new()
+                        GridProgressTrack::new("motion-pulse-track")
                             .height(px(10.0))
                             .border_color(palette.surface_border.hsla())
                             .child(
@@ -92,7 +92,7 @@ impl SpecimenSection for MotionSashesSpecimen {
                             ),
                     )
                     .child(
-                        GridProgressTrack::new()
+                        GridProgressTrack::new("motion-scalar-track")
                             .height(px(10.0))
                             .border_color(palette.surface_border.hsla())
                             .child(

@@ -125,7 +125,7 @@ impl SpecimenSection for BadgesStatusSpecimen {
                     .border_b_1()
                     .border_color(palette.surface_border.hsla())
                     .child(
-                        GridProgressTrack::new()
+                        GridProgressTrack::new("specimen-segmented-progress")
                             .height(px(8.0))
                             .border_color(palette.surface_border.hsla())
                             .child(div().w(px(140.0)).h_full().bg(palette.success.hsla()))

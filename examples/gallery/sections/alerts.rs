@@ -40,39 +40,43 @@ impl SpecimenSection for AlertsSpecimen {
                     .flex_col()
                     .gap_2()
                     .child(
-                        AlertBanner::new("Archive checksum mismatch — verification failed.")
-                            .id("alert-danger")
-                            .tone(AlertTone::Danger)
-                            .on_surface(true)
-                            .tooltip("Re-run SHA-256 verification to recover")
-                            .action_cell(
-                                GridCellButton::new("alert-danger-action")
-                                    .icon(IconName::RotateCcw)
-                                    .label("RETRY CHECK")
-                                    .on_click(cx.listener(|app, _, _, cx| {
-                                        app.record_action("Re-ran archive checksum check", cx);
-                                    })),
-                            ),
-                    )
-                    .child(
-                        AlertBanner::new("All palette contrast checks passed (WCAG AA).")
-                            .id("alert-success")
-                            .tone(AlertTone::Success)
-                            .on_surface(true)
-                            .action_cell(
-                                GridCellButton::new("alert-success-action")
-                                    .icon(IconName::X)
-                                    .label("DISMISS")
-                                    .on_click(cx.listener(|app, _, _, cx| {
-                                        app.record_action("Dismissed verification notice", cx);
-                                    })),
-                            ),
+                        AlertBanner::new(
+                            "alert-danger",
+                            "Archive checksum mismatch — verification failed.",
+                        )
+                        .tone(AlertTone::Danger)
+                        .on_surface(true)
+                        .tooltip("Re-run SHA-256 verification to recover")
+                        .action_cell(
+                            GridCellButton::new("alert-danger-action")
+                                .icon(IconName::RotateCcw)
+                                .label("RETRY CHECK")
+                                .on_click(cx.listener(|app, _, _, cx| {
+                                    app.record_action("Re-ran archive checksum check", cx);
+                                })),
+                        ),
                     )
                     .child(
                         AlertBanner::new(
+                            "alert-success",
+                            "All palette contrast checks passed (WCAG AA).",
+                        )
+                        .tone(AlertTone::Success)
+                        .on_surface(true)
+                        .action_cell(
+                            GridCellButton::new("alert-success-action")
+                                .icon(IconName::X)
+                                .label("DISMISS")
+                                .on_click(cx.listener(|app, _, _, cx| {
+                                    app.record_action("Dismissed verification notice", cx);
+                                })),
+                        ),
+                    )
+                    .child(
+                        AlertBanner::new(
+                            "alert-accent",
                             "Theme and scale updates synchronize across all open windows.",
                         )
-                        .id("alert-accent")
                         .tone(AlertTone::Accent)
                         .on_surface(true)
                         .action_cell(

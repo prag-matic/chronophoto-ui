@@ -8,7 +8,7 @@ use crate::components::shared::{GridTone, resolve_mono_font};
 use crate::theme::ChronoAppExt;
 
 enum HeaderTrailing {
-    Badge(GridBadge),
+    Badge(Box<GridBadge>),
     Custom(AnyElement),
 }
 
@@ -44,7 +44,7 @@ impl GridSectionHeader {
 
     /// Sets a flush full-height right-hand [`GridBadge`] cell separated by a `1px` vertical rule.
     pub fn trailing_badge(mut self, badge: GridBadge) -> Self {
-        self.trailing = Some(HeaderTrailing::Badge(badge));
+        self.trailing = Some(HeaderTrailing::Badge(Box::new(badge)));
         self
     }
 }
@@ -67,7 +67,7 @@ impl RenderOnce for GridSectionHeader {
         let fg = self.tone.muted_fg(palette);
 
         let trailing_el = self.trailing.map(|t| match t {
-            HeaderTrailing::Badge(badge) => badge.into_flush_cell(border_col, cx),
+            HeaderTrailing::Badge(badge) => (*badge).into_flush_cell(border_col, cx),
             HeaderTrailing::Custom(el) => div()
                 .h_full()
                 .pr(h_pad)
