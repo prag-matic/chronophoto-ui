@@ -4,7 +4,7 @@ use chronophoto_ui::components::actions::{GridBoxedButton, GridCellButton};
 use chronophoto_ui::components::indicators::GridBadge;
 use chronophoto_ui::components::layout::GridSectionHeader;
 use chronophoto_ui::prelude::*;
-use gpui_kit::Context;
+use gpui_kit::{Context, FontWeight, div, px};
 
 use crate::GalleryApp;
 use crate::specimen::{SpecimenMeta, SpecimenSection};
@@ -23,6 +23,7 @@ impl SpecimenSection for ButtonsSpecimen {
 
     fn render(&self, _app: &GalleryApp, cx: &mut Context<GalleryApp>) -> AnyElement {
         let palette = cx.chrono().palette;
+        let micro = cx.chrono().typography.scale(TYPE_MICRO);
         let tones = [
             ("Surface", GridTone::Surface),
             ("SurfaceSubtle", GridTone::SurfaceSubtle),
@@ -31,44 +32,98 @@ impl SpecimenSection for ButtonsSpecimen {
             ("Danger", GridTone::Danger),
         ];
         let borders = [
-            ("None", CellBorder::None),
-            ("Start", CellBorder::Start),
-            ("End", CellBorder::End),
-            ("Both", CellBorder::Both),
+            ("NONE", CellBorder::None),
+            ("START", CellBorder::Start),
+            ("END", CellBorder::End),
+            ("BOTH", CellBorder::Both),
         ];
+
+        let header_row = div()
+            .h(px(26.0))
+            .w_full()
+            .bg(palette.surface_header_bg.hsla())
+            .border_b_1()
+            .border_color(palette.surface_border.hsla())
+            .flex_row_dir(cx)
+            .items_stretch()
+            .child(
+                div()
+                    .w(px(136.0))
+                    .flex_shrink_0()
+                    .px_3()
+                    .border_e(px(1.0), cx)
+                    .border_color(palette.surface_border.hsla())
+                    .flex()
+                    .items_center()
+                    .text_size(micro)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.surface_muted.hsla())
+                    .child("TONE"),
+            )
+            .children(borders.into_iter().map(|(label, _)| {
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .px_3()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(micro)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.surface_muted.hsla())
+                    .child(label)
+            }));
 
         let mut rows = Vec::new();
         for (row_idx, (tone_name, tone)) in tones.into_iter().enumerate() {
             let mut cells = Vec::new();
             for (col_idx, (border_name, border)) in borders.into_iter().enumerate() {
                 cells.push(
-                    GridCellButton::new(("cell-btn", row_idx * 4 + col_idx))
-                        .icon(IconName::Plus)
-                        .label(border_name)
-                        .tooltip(format!("{tone_name} / {border_name}"))
-                        .tone(tone)
-                        .border(border)
-                        .on_click(cx.listener(move |app, _, _, cx| {
-                            app.record_action(
-                                format!("Clicked {tone_name} ({border_name}) cell"),
-                                cx,
-                            );
-                        })),
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .px_3()
+                        .flex()
+                        .items_stretch()
+                        .child(
+                            GridCellButton::new(("cell-btn", row_idx * 4 + col_idx))
+                                .icon(IconName::Plus)
+                                .label(border_name)
+                                .tooltip(format!("{tone_name} / {border_name}"))
+                                .tone(tone)
+                                .border(border)
+                                .w_full()
+                                .on_click(cx.listener(move |app, _, _, cx| {
+                                    app.record_action(
+                                        format!("Clicked {tone_name} ({border_name}) cell"),
+                                        cx,
+                                    );
+                                })),
+                        ),
                 );
             }
             rows.push(
                 div()
                     .h(px(32.0))
+                    .w_full()
                     .border_b_1()
                     .border_color(palette.surface_border.hsla())
-                    .flex()
-                    .items_center()
-                    .gap_2()
+                    .flex_row_dir(cx)
+                    .items_stretch()
                     .child(
                         div()
-                            .w(px(120.0))
-                            .px_2()
-                            .text_size(cx.chrono().typography.scale(TYPE_MICRO))
+                            .w(px(136.0))
+                            .flex_shrink_0()
+                            .px_3()
+                            .bg(palette.surface_header_bg.hsla())
+                            .border_e(px(1.0), cx)
+                            .border_color(palette.surface_border.hsla())
+                            .flex()
+                            .items_center()
+                            .text_size(micro)
+                            .font_weight(FontWeight::SEMIBOLD)
                             .text_color(palette.surface_muted.hsla())
                             .child(tone_name),
                     )
@@ -76,20 +131,22 @@ impl SpecimenSection for ButtonsSpecimen {
             );
         }
 
-        let mut boxed = Vec::new();
-        for (idx, (tone_name, tone)) in tones.into_iter().enumerate() {
-            boxed.push(
+        let boxed = tones
+            .into_iter()
+            .enumerate()
+            .map(|(idx, (tone_name, tone))| {
                 GridBoxedButton::new(("boxed-btn", idx))
                     .icon(IconName::Sparkles)
                     .label(format!("Boxed {tone_name}"))
                     .tone(tone)
                     .on_click(cx.listener(move |app, _, _, cx| {
                         app.record_action(format!("Clicked Boxed {tone_name} button"), cx);
-                    })),
-            );
-        }
+                    }))
+            });
 
         div()
+            .w_full()
+            .bg(palette.surface_bg.hsla())
             .border_1()
             .border_color(palette.surface_border.hsla())
             .flex()
@@ -99,6 +156,7 @@ impl SpecimenSection for ButtonsSpecimen {
                     .tone(GridTone::Surface)
                     .trailing_badge(GridBadge::new("5 x 4").tone(BadgeTone::Neutral)),
             )
+            .child(header_row)
             .children(rows)
             .child(
                 div()
