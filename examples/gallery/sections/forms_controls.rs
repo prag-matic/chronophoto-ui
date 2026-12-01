@@ -10,7 +10,7 @@ use chronophoto_ui::components::indicators::GridBadge;
 use chronophoto_ui::components::layout::{EmptyState, GridSectionHeader};
 use chronophoto_ui::components::shared::{Kbd, RovingAxis, RovingFocusGroup, RovingFocusItem};
 use chronophoto_ui::prelude::*;
-use gpui_kit::{Context, Keystroke, div};
+use gpui_kit::{Context, Keystroke, div, px};
 
 use crate::GalleryApp;
 use crate::specimen::{SpecimenMeta, SpecimenSection};
@@ -102,26 +102,30 @@ impl SpecimenSection for FormsControlsSpecimen {
                         .flex_wrap()
                         .gap_3()
                         .child(
-                            FormField::new("ISO")
-                                .id("spec-ff-iso")
-                                .error(if invalid { "Out of range" } else { "" })
-                                .child(
-                                    NumberInput::new(&app.spec.num_state)
-                                        .id("spec-num-iso")
-                                        .step(100.0)
-                                        .min(50.0)
-                                        .max(6400.0)
-                                        .unit("ISO")
-                                        .disabled(disabled)
-                                        .invalid(invalid),
-                                ),
+                            div().flex_1().min_w(px(220.0)).child(
+                                FormField::new("ISO")
+                                    .id("spec-ff-iso")
+                                    .when(invalid, |f| f.error("ISO must be 50–6400"))
+                                    .child(
+                                        NumberInput::new(&app.spec.num_state)
+                                            .id("spec-num-iso")
+                                            .step(100.0)
+                                            .min(50.0)
+                                            .max(6400.0)
+                                            .unit("ISO")
+                                            .disabled(disabled)
+                                            .invalid(invalid),
+                                    ),
+                            ),
                         )
                         .child(
-                            FormField::new("EXPOSURE BIAS").id("spec-ff-ev").child(
-                                Slider::new(&app.spec.slider_state)
-                                    .id("spec-slider-ev")
-                                    .label("EV")
-                                    .disabled(disabled),
+                            div().flex_1().min_w(px(220.0)).child(
+                                FormField::new("EXPOSURE BIAS").id("spec-ff-ev").child(
+                                    Slider::new(&app.spec.slider_state)
+                                        .id("spec-slider-ev")
+                                        .label("EV")
+                                        .disabled(disabled),
+                                ),
                             ),
                         ),
                 )
@@ -131,39 +135,64 @@ impl SpecimenSection for FormsControlsSpecimen {
                         .flex_wrap()
                         .gap_3()
                         .child(
-                            FormField::new("FILM STOCK").id("spec-ff-sel").child(
-                                Select::new(&app.spec.select_state)
-                                    .options(opts.clone())
-                                    .id("spec-select-stock")
-                                    .disabled(disabled)
-                                    .invalid(invalid),
+                            div().flex_1().min_w(px(220.0)).child(
+                                FormField::new("FILM STOCK")
+                                    .id("spec-ff-sel")
+                                    .when(invalid, |f| f.error("Select a film stock"))
+                                    .child(
+                                        Select::new(&app.spec.select_state)
+                                            .options(opts.clone())
+                                            .id("spec-select-stock")
+                                            .disabled(disabled)
+                                            .invalid(invalid),
+                                    ),
                             ),
                         )
                         .child(
-                            FormField::new("FILTER STOCK").id("spec-ff-combo").child(
-                                Combobox::new(&app.spec.combo_state)
-                                    .options(opts)
-                                    .id("spec-combo-stock")
-                                    .disabled(disabled)
-                                    .invalid(invalid),
+                            div().flex_1().min_w(px(220.0)).child(
+                                FormField::new("FILTER STOCK")
+                                    .id("spec-ff-combo")
+                                    .when(invalid, |f| f.error("No matching stock"))
+                                    .child(
+                                        Combobox::new(&app.spec.combo_state)
+                                            .options(opts)
+                                            .id("spec-combo-stock")
+                                            .disabled(disabled)
+                                            .invalid(invalid),
+                                    ),
                             ),
                         ),
                 )
                 .child(
-                    FormField::new("ROLL NOTES").id("spec-ff-notes").child(
-                        Textarea::new(&app.spec.ta_state)
-                            .id("spec-textarea-notes")
-                            .rows(2)
-                            .disabled(disabled)
-                            .invalid(invalid),
-                    ),
+                    FormField::new("ROLL NOTES")
+                        .id("spec-ff-notes")
+                        .when(invalid, |f| f.error("Notes exceed 280 chars"))
+                        .child(
+                            Textarea::new(&app.spec.ta_state)
+                                .id("spec-textarea-notes")
+                                .rows(2)
+                                .disabled(disabled)
+                                .invalid(invalid),
+                        ),
                 )
                 .child(
                     div()
                         .flex_row_dir(cx)
                         .items_center()
                         .gap_3()
-                        .child(Kbd::new(Keystroke::parse("ctrl-k").unwrap()))
+                        .child(
+                            div()
+                                .flex_row_dir(cx)
+                                .items_center()
+                                .gap_1p5()
+                                .child(Kbd::new(Keystroke::parse("ctrl-k").unwrap()))
+                                .child(
+                                    div()
+                                        .text_size(cx.chrono().typography.scale(TYPE_MICRO))
+                                        .text_color(palette.surface_muted.hsla())
+                                        .child("Palette"),
+                                ),
+                        )
                         .child(
                             RovingFocusGroup::new("spec-roving")
                                 .axis(RovingAxis::Horizontal)
@@ -171,12 +200,24 @@ impl SpecimenSection for FormsControlsSpecimen {
                                 .flex_row_dir(cx)
                                 .gap_1()
                                 .child(
-                                    RovingFocusItem::new("rov-1")
-                                        .child(GridBoxedButton::new("rov-btn-1").label("PREV")),
+                                    RovingFocusItem::new("rov-1").disabled(disabled).child(
+                                        GridBoxedButton::new("rov-btn-1")
+                                            .label("PREV")
+                                            .disabled(disabled)
+                                            .on_click(cx.listener(|app, _, _, cx| {
+                                                app.record_action("Roving focus: PREV", cx);
+                                            })),
+                                    ),
                                 )
                                 .child(
-                                    RovingFocusItem::new("rov-2")
-                                        .child(GridBoxedButton::new("rov-btn-2").label("NEXT")),
+                                    RovingFocusItem::new("rov-2").disabled(disabled).child(
+                                        GridBoxedButton::new("rov-btn-2")
+                                            .label("NEXT")
+                                            .disabled(disabled)
+                                            .on_click(cx.listener(|app, _, _, cx| {
+                                                app.record_action("Roving focus: NEXT", cx);
+                                            })),
+                                    ),
                                 ),
                         ),
                 )

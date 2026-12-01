@@ -49,12 +49,20 @@ impl SpecimenSection for LayoutNavSpecimen {
                             .child(
                                 GridBoxedButton::new("spec-tb-crop")
                                     .label("CROP")
-                                    .disabled(disabled),
+                                    .tooltip("Crop frame")
+                                    .disabled(disabled)
+                                    .on_click(cx.listener(|app, _, _, cx| {
+                                        app.record_action("Toolbar: Crop", cx);
+                                    })),
                             )
                             .child(
                                 GridBoxedButton::new("spec-tb-rot")
                                     .label("ROTATE")
-                                    .disabled(disabled),
+                                    .tooltip("Rotate 90°")
+                                    .disabled(disabled)
+                                    .on_click(cx.listener(|app, _, _, cx| {
+                                        app.record_action("Toolbar: Rotate", cx);
+                                    })),
                             )
                             .child(GridBadge::new("TOOLBAR").tone(BadgeTone::Muted)),
                     ),
@@ -111,8 +119,11 @@ impl SpecimenSection for LayoutNavSpecimen {
                                 .child(
                                     div()
                                         .p_2()
+                                        .bg(palette.chrome_elevated.hsla())
                                         .border_1()
-                                        .border_color(palette.chrome_border.hsla())
+                                        .border_color(palette.surface_border.hsla())
+                                        .text_size(cx.chrono().typography.scale(TYPE_MICRO))
+                                        .text_color(palette.surface_text.hsla())
                                         .child("RGB Histogram · Peak 128 EV"),
                                 ),
                         ),

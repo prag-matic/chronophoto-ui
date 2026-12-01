@@ -71,19 +71,19 @@ impl SpecimenSection for DataFeedbackSpecimen {
                         div()
                             .h(px(130.0))
                             .border_1()
-                            .border_color(palette.chrome_border.hsla())
+                            .border_color(palette.surface_border.hsla())
                             .child(DataTable::new(&app.spec.table_state).sm()),
                     )
                     .child(
                         div()
-                            .flex()
+                            .flex_row_dir(cx)
                             .gap_3()
                             .child(
                                 div()
                                     .flex_1()
                                     .h(px(120.0))
                                     .border_1()
-                                    .border_color(palette.chrome_border.hsla())
+                                    .border_color(palette.surface_border.hsla())
                                     .child(Tree::new(&app.spec.tree_state).id("spec-tree").sm()),
                             )
                             .child(
@@ -91,7 +91,7 @@ impl SpecimenSection for DataFeedbackSpecimen {
                                     .flex_1()
                                     .h(px(120.0))
                                     .border_1()
-                                    .border_color(palette.chrome_border.hsla())
+                                    .border_color(palette.surface_border.hsla())
                                     .child(
                                         VirtualList::new(&app.spec.vlist_state)
                                             .id("spec-vlist")

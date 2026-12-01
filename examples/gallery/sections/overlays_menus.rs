@@ -128,8 +128,10 @@ impl SpecimenSection for OverlaysMenusSpecimen {
                         div()
                             .id("spec-ctx-surface")
                             .p_2()
+                            .bg(palette.chrome_elevated.hsla())
                             .border_1()
-                            .border_color(palette.chrome_border.hsla())
+                            .border_color(palette.surface_border.hsla())
+                            .cursor_pointer()
                             .chrono_context_menu(|m, _, _| {
                                 m.item(PopupMenuItem::new("Copy Frame ID"))
                                     .item(PopupMenuItem::new("Flag Negative"))
@@ -137,7 +139,7 @@ impl SpecimenSection for OverlaysMenusSpecimen {
                             .child(
                                 div()
                                     .text_size(cx.chrono().typography.scale(TYPE_MICRO))
-                                    .text_color(palette.chrome_muted.hsla())
+                                    .text_color(palette.surface_muted.hsla())
                                     .child("Right-click here for ChronoContextMenuExt specimen."),
                             ),
                     )

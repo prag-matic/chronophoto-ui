@@ -1,6 +1,8 @@
 //! Single-row gallery titlebar with floating Theme and Accent dropdown pickers.
 
+use chronophoto_ui::ChronoToastExt as _;
 use chronophoto_ui::components::actions::GridCellButton;
+use chronophoto_ui::components::feedback::ToastItem;
 use chronophoto_ui::components::indicators::{GridBadge, GridStatusDot};
 use chronophoto_ui::components::layout::{BrandPlate, WindowTitleBar};
 use chronophoto_ui::components::menus::{CommandItem, CommandPalette};
@@ -284,6 +286,11 @@ impl GalleryApp {
                         dir.set_global(cx);
                         window.refresh();
                     } else {
+                        cx.push_toast(
+                            window,
+                            ToastItem::new("palette-toast", "CommandPalette Toast")
+                                .description("Triggered via Ctrl+K CommandPalette"),
+                        );
                         app.record_action("Triggered toast from CommandPalette", cx);
                     }
                     cx.notify();
