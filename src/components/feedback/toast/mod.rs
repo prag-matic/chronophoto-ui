@@ -90,6 +90,7 @@ impl RenderOnce for ToastCard {
             .icon(IconName::Close)
             .accessibility_label("Dismiss notification")
             .border(CellBorder::Start)
+            .h_auto()
             .on_click(move |_, window, cx| {
                 if let Some(ref f) = dismiss_cb {
                     f(&id, window, cx);

@@ -79,7 +79,7 @@ impl RenderOnce for GridModalFooter {
             .typography
             .scale(chrono.tokens.chrome.modal_footer_height);
         let root = div()
-            .min_h(height)
+            .h(height)
             .w_full()
             .border_t_1()
             .border_color(border_col)

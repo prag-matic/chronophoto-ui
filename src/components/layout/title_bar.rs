@@ -94,8 +94,9 @@ impl RenderOnce for WindowTitleBar {
         let inner = div()
             .id(self.id)
             .w_full()
+            .h_full()
             .flex_row_dir(cx)
-            .items_center()
+            .items_stretch()
             .justify_between()
             .gap(chrono.tokens.spacing.sm)
             .font_family(mono)
@@ -103,16 +104,20 @@ impl RenderOnce for WindowTitleBar {
             .text_color(palette.chrome_text.hsla())
             .child(
                 div()
+                    .h_full()
                     .flex_row_dir(cx)
-                    .items_center()
+                    .items_stretch()
                     .gap(chrono.tokens.spacing.xs)
                     .children(self.start)
-                    .when_some(self.title, |el, t| el.child(t)),
+                    .when_some(self.title, |el, t| {
+                        el.child(div().flex().items_center().child(t))
+                    }),
             )
             .child(
                 div()
+                    .h_full()
                     .flex_row_dir(cx)
-                    .items_center()
+                    .items_stretch()
                     .gap(chrono.tokens.spacing.xs)
                     .children(self.end),
             )

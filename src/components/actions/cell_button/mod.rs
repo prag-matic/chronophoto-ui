@@ -155,6 +155,7 @@ impl RenderOnce for GridCellButton {
             .when_some(self.aria_selected, |el, sel| el.aria_selected(sel))
             .relative()
             .h_full()
+            .min_h(px(24.0))
             .min_w_0()
             .px(h_pad);
         if self.border.has_start() {
