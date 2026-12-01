@@ -59,11 +59,11 @@ impl SpecimenSection for ButtonsSpecimen {
             rows.push(
                 div()
                     .h(px(32.0))
-                    .when(row_idx + 1 < tones.len(), |el| {
-                        el.border_b_1().border_color(palette.surface_border.hsla())
-                    })
+                    .border_b_1()
+                    .border_color(palette.surface_border.hsla())
                     .flex()
                     .items_center()
+                    .gap_2()
                     .child(
                         div()
                             .w(px(120.0))
