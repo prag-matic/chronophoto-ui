@@ -2,6 +2,8 @@
 
 #[cfg(feature = "components-overlays")]
 use std::rc::Rc;
+#[cfg(feature = "components-feedback")]
+use std::time::Duration;
 
 use gpui_kit::base::{Root, RootPlugin, TooltipOverlay};
 use gpui_kit::{
@@ -10,6 +12,8 @@ use gpui_kit::{
 };
 
 use crate::a11y::{Announcer, AnnouncerHost};
+#[cfg(feature = "components-feedback")]
+use crate::components::feedback::{ToastItem, ToastStack, ToastStackState};
 #[cfg(feature = "components-overlays")]
 use crate::components::overlays::{AlertDialog, Sheet};
 use crate::theme::ChronoTheme;
@@ -34,6 +38,10 @@ pub struct ChronoRootPlugin {
     alert_dialog: Option<(AlertDialogBuilder, bool)>,
     #[cfg(feature = "components-overlays")]
     sheet: Option<(SheetBuilder, bool)>,
+    #[cfg(feature = "components-feedback")]
+    toast_stack: Entity<ToastStackState>,
+    #[cfg(feature = "components-feedback")]
+    toast_ticking: bool,
 }
 
 impl ChronoRootPlugin {
@@ -47,6 +55,10 @@ impl ChronoRootPlugin {
             alert_dialog: None,
             #[cfg(feature = "components-overlays")]
             sheet: None,
+            #[cfg(feature = "components-feedback")]
+            toast_stack: cx.new(ToastStackState::new),
+            #[cfg(feature = "components-feedback")]
+            toast_ticking: false,
         }
     }
 
@@ -56,7 +68,7 @@ impl ChronoRootPlugin {
         Some(plugin.read(cx).tooltip_overlay.clone())
     }
 
-    #[cfg(feature = "components-overlays")]
+    #[cfg(any(feature = "components-overlays", feature = "components-feedback"))]
     fn with_plugin(window: &Window, cx: &mut App, f: impl FnOnce(&mut Self, &mut Context<Self>)) {
         if let Some(Some(root)) = window.root::<Root>()
             && let Some(plugin) = root.read(cx).plugin::<Self>()
@@ -111,6 +123,80 @@ impl ChronoRootPlugin {
             }
         });
     }
+
+    /// Pushes a [`ToastItem`] into the window's [`ChronoRootPlugin`] toast queue.
+    #[cfg(feature = "components-feedback")]
+    pub fn push_toast(window: &Window, cx: &mut App, item: ToastItem) {
+        Self::with_plugin(window, cx, |this, cx| {
+            this.toast_stack.update(cx, |s, cx| s.push_toast(item, cx));
+            if !this.toast_ticking {
+                this.toast_ticking = true;
+                let stack = this.toast_stack.clone();
+                cx.spawn(async move |weak, cx| {
+                    loop {
+                        cx.background_executor()
+                            .timer(Duration::from_millis(50))
+                            .await;
+                        let empty = cx.update(|cx| {
+                            let _ = stack.update(cx, |s, cx| s.advance(cx));
+                            stack.read(cx).is_empty()
+                        });
+                        if empty {
+                            let _ = weak.update(cx, |p, _| p.toast_ticking = false);
+                            break;
+                        }
+                    }
+                })
+                .detach();
+            }
+        });
+    }
+
+    /// Dismisses a toast by ID from the window's [`ChronoRootPlugin`] toast queue.
+    #[cfg(feature = "components-feedback")]
+    pub fn dismiss_toast(window: &Window, cx: &mut App, id: &str) {
+        let id = id.to_owned();
+        Self::with_plugin(window, cx, |this, cx| {
+            this.toast_stack.update(cx, |s, cx| {
+                s.dismiss_toast(&id, cx);
+            });
+        });
+    }
+
+    /// Dismisses all toasts from the window's [`ChronoRootPlugin`] toast queue.
+    #[cfg(feature = "components-feedback")]
+    pub fn dismiss_all_toasts(window: &Window, cx: &mut App) {
+        Self::with_plugin(window, cx, |this, cx| {
+            this.toast_stack
+                .update(cx, |s, cx| s.dismiss_all_toasts(cx));
+        });
+    }
+}
+
+/// Convenience extension on [`App`] for pushing toasts into [`ChronoRootPlugin`].
+///
+/// # Examples
+///
+/// ```no_run
+/// use chronophoto_ui::ChronoToastExt as _;
+/// use chronophoto_ui::components::feedback::ToastItem;
+/// use gpui_kit::{App, Window};
+///
+/// # fn notify(window: &Window, cx: &mut App) {
+/// cx.push_toast(window, ToastItem::new("saved", "SAVED"));
+/// # }
+/// ```
+#[cfg(feature = "components-feedback")]
+pub trait ChronoToastExt {
+    /// Pushes `item` into the active window's [`ChronoRootPlugin`] toast queue.
+    fn push_toast(&mut self, window: &Window, item: ToastItem);
+}
+
+#[cfg(feature = "components-feedback")]
+impl ChronoToastExt for App {
+    fn push_toast(&mut self, window: &Window, item: ToastItem) {
+        ChronoRootPlugin::push_toast(window, self, item);
+    }
 }
 
 impl Render for ChronoRootPlugin {
@@ -136,6 +222,9 @@ impl Render for ChronoRootPlugin {
 
         #[cfg(feature = "components-overlays")]
         let root = root.children(alert).children(sheet);
+
+        #[cfg(feature = "components-feedback")]
+        let root = root.child(ToastStack::new(&self.toast_stack).id("root-toasts"));
 
         root
     }
@@ -180,91 +269,5 @@ pub fn init(cx: &mut App) {
 }
 
 #[cfg(all(test, feature = "test-support"))]
-mod tests {
-    use gpui_kit::base::test_support;
-    use gpui_kit::{Context, IntoElement, Render, TestAppContext, WindowAppearance, div};
-
-    use super::*;
-    use crate::palette::CHRONOPHOTOGRAPHIC;
-    use crate::palette::ThemeCatalog;
-    use crate::theme::{
-        ThemeTypography, apply_theme, apply_theme_with_accent, apply_theme_with_catalog,
-    };
-
-    struct BlankView;
-    impl Render for BlankView {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div()
-        }
-    }
-
-    #[gpui_kit::test]
-    fn init_registers_root_plugin_syncs_rem_size_and_mounts_announcer(cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            init(cx);
-            init(cx);
-            ChronoTheme::apply(
-                CHRONOPHOTOGRAPHIC,
-                ThemeTypography::default().with_ui_scale(1.5),
-                cx,
-            );
-        });
-
-        let (root, cx) = cx.add_window_view(|window, cx| {
-            let content = cx.new(|_| BlankView);
-            Root::new(content, window, cx)
-        });
-
-        cx.update(|window, cx| {
-            window.draw(cx).clear(cx);
-            assert_eq!(window.rem_size(), px(24.0));
-            assert!(
-                test_support::find(window, &[], &"chrono-announcer-polite".into()).is_some(),
-                "ChronoRootPlugin should mount polite announcer"
-            );
-            assert!(
-                test_support::find(window, &[], &"chrono-announcer-assertive".into()).is_some(),
-                "ChronoRootPlugin should mount assertive announcer"
-            );
-            assert!(root.read(cx).plugin::<ChronoRootPlugin>().is_some());
-        });
-
-        cx.update(|_, cx| {
-            ChronoTheme::apply(
-                CHRONOPHOTOGRAPHIC,
-                ThemeTypography::default().with_ui_scale(2.0),
-                cx,
-            );
-        });
-        cx.update(|window, cx| {
-            window.draw(cx).clear(cx);
-            assert_eq!(window.rem_size(), px(32.0));
-        });
-    }
-
-    #[gpui_kit::test]
-    fn apply_theme_variants_without_init_never_panic(cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            let _ = apply_theme("chronophotographic", WindowAppearance::Dark, false, cx);
-            let _ = apply_theme_with_accent(
-                "archival",
-                Some("blue"),
-                WindowAppearance::Light,
-                false,
-                cx,
-            );
-            let _ = apply_theme_with_catalog(
-                &ThemeCatalog::new(),
-                "nordic",
-                None,
-                WindowAppearance::Dark,
-                false,
-                cx,
-            );
-            Announcer::polite("Ignored when uninitialized", cx);
-            Announcer::assertive("Also ignored", cx);
-            assert!(Announcer::polite_announcement(cx).is_none());
-            assert!(Announcer::assertive_announcement(cx).is_none());
-        });
-    }
-}
+#[path = "root_tests.rs"]
+mod tests;

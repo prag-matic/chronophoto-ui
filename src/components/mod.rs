@@ -9,6 +9,8 @@ pub mod shared;
 pub mod actions;
 #[cfg(feature = "components-data")]
 pub mod data;
+#[cfg(feature = "components-feedback")]
+pub mod feedback;
 #[cfg(feature = "components-forms")]
 pub mod forms;
 #[cfg(feature = "components-indicators")]
@@ -26,6 +28,8 @@ pub mod overlays;
 mod actions_indicators_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod data_p1_tests;
+#[cfg(all(test, feature = "test-support", feature = "components-core"))]
+mod feedback_p1_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod forms_p1_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
@@ -246,14 +250,10 @@ mod gpui_tests {
         use gpui_kit::base::ElementExt as _;
         use gpui_kit::{Bounds, Context, Pixels, Render, Styled, Window};
         use std::sync::{Arc, Mutex};
-
         type BoundsPair = Arc<Mutex<(Option<Bounds<Pixels>>, Option<Bounds<Pixels>>)>>;
-
         cx.update(|cx| gpui_kit::init(cx));
         let captured: BoundsPair = Arc::default();
-
         struct BannerProbe(BoundsPair);
-
         impl Render for BannerProbe {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 let c1 = self.0.clone();
@@ -290,9 +290,8 @@ mod gpui_tests {
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let (with_action, without_action) = *captured.lock().unwrap();
-        let h_with = with_action.expect("with action").size.height;
-        let h_without = without_action.expect("without action").size.height;
-        assert_eq!(h_with, px(32.0));
-        assert_eq!(h_with, h_without);
+        let h = with_action.expect("with action").size.height;
+        assert_eq!(h, px(32.0));
+        assert_eq!(h, without_action.expect("without action").size.height);
     }
 }

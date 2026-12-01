@@ -17,4 +17,6 @@ pub mod root;
 pub mod theme;
 pub mod tokens;
 
+#[cfg(feature = "components-feedback")]
+pub use root::ChronoToastExt;
 pub use root::{ChronoRootPlugin, init};
