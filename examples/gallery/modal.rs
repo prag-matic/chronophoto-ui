@@ -37,12 +37,12 @@ impl GalleryApp {
                             if self.rtl { "RTL" } else { "LTR" },
                         )),
                 )
-                .child(
+                .footer(
                     GridModalFooter::new().child(
                         GridCellButton::new("modal-close")
                             .label("CLOSE")
                             .tone(GridTone::Primary)
-                            .border(CellBorder::Both)
+                            .border(CellBorder::Start)
                             .on_click(move |_, _, cx| {
                                 entity_btn.update(cx, |app, cx| {
                                     app.modal_open = false;

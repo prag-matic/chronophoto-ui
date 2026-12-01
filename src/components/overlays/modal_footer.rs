@@ -85,6 +85,7 @@ impl RenderOnce for GridModalFooter {
             .border_color(border_col)
             .flex_row_dir(cx)
             .flex_wrap()
+            .items_stretch()
             .justify_end()
             .children(self.children)
             .refine_style(&self.style);

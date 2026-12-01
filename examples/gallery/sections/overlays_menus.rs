@@ -1,14 +1,14 @@
 //! Overlays & menus specimen section (`AlertDialog`, `Sheet`, `Popover`, `ModalPlate`,
 //! `ChronoDropdownMenu`, `ChronoContextMenuExt`, `CommandPalette`).
 
-use chronophoto_ui::components::actions::GridBoxedButton;
+use chronophoto_ui::components::actions::{GridBoxedButton, GridCellButton};
 use chronophoto_ui::components::indicators::GridBadge;
 use chronophoto_ui::components::layout::{EmptyState, GridSectionHeader};
 use chronophoto_ui::components::menus::{
     ChronoContextMenuExt as _, ChronoDropdownMenu as _, PopupMenuItem,
 };
 use chronophoto_ui::components::overlays::{
-    AlertDialog, ModalPlate, Popover, PopoverAlign, Sheet, SheetSide,
+    AlertDialog, GridModalFooter, ModalPlate, Popover, PopoverAlign, Sheet, SheetSide,
 };
 use chronophoto_ui::prelude::*;
 use gpui_kit::{Context, div, px};
@@ -35,6 +35,7 @@ impl SpecimenSection for OverlaysMenusSpecimen {
         let empty = app.specimen_state == SpecimenStateMode::Empty;
         let entity_alert = cx.entity().clone();
         let entity_sheet = cx.entity().clone();
+        let entity_sheet_btn = cx.entity().clone();
 
         div()
             .w_full()
@@ -170,6 +171,20 @@ impl SpecimenSection for OverlaysMenusSpecimen {
                             .size(px(320.0))
                             .open(app.spec.sheet_open)
                             .title("EXIF INSPECTOR")
+                            .footer(
+                                GridModalFooter::new().child(
+                                    GridCellButton::new("spec-sheet-close")
+                                        .label("DONE")
+                                        .tone(GridTone::Primary)
+                                        .border(CellBorder::Start)
+                                        .on_click(move |_, _, cx| {
+                                            entity_sheet_btn.update(cx, |app, cx| {
+                                                app.spec.sheet_open = false;
+                                                cx.notify();
+                                            });
+                                        }),
+                                ),
+                            )
                             .on_close(move |_, cx| {
                                 entity_sheet.update(cx, |app, cx| {
                                     app.spec.sheet_open = false;
