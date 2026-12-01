@@ -115,14 +115,17 @@ impl SpecimenSection for DataFeedbackSpecimen {
                                     .label("PUSH TOAST")
                                     .disabled(disabled)
                                     .on_click(cx.listener(|app, _, window, cx| {
+                                        app.spec.toast_seq += 1;
+                                        let seq = app.spec.toast_seq;
                                         cx.push_toast(
                                             window,
-                                            ToastItem::new("spec-live-toast", "Sample ToastCard")
-                                                .description(
-                                                    "Pushed via ChronoToastExt::push_toast",
-                                                ),
+                                            ToastItem::new(
+                                                format!("spec-live-toast-{seq}"),
+                                                format!("Sample Toast #{seq}"),
+                                            )
+                                            .description("Pushed via ChronoToastExt::push_toast"),
                                         );
-                                        app.record_action("Sample ToastCard pushed", cx);
+                                        app.record_action(format!("Pushed Toast #{seq}"), cx);
                                     })),
                             ),
                     )

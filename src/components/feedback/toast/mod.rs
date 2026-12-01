@@ -207,7 +207,7 @@ impl Styled for ToastStack {
 }
 
 impl RenderOnce for ToastStack {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let items: Vec<(SharedString, ToastItem)> = self
             .state
             .read(cx)
@@ -262,9 +262,17 @@ impl RenderOnce for ToastStack {
 
         let is_bottom = matches!(placement, Anchor::BottomLeft | Anchor::BottomRight);
         let is_right = matches!(placement, Anchor::TopRight | Anchor::BottomRight);
+        let vp = window.viewport_size();
         let overlay = div()
             .absolute()
-            .inset_0()
+            .top_0()
+            .left_0()
+            .when(vp.width > px(0.0) && vp.height > px(0.0), |el| {
+                el.w(vp.width).h(vp.height)
+            })
+            .when(vp.width <= px(0.0) || vp.height <= px(0.0), |el| {
+                el.inset_0()
+            })
             .p(pad)
             .flex()
             .when(is_bottom, |el| el.items_end())

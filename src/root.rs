@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use gpui_kit::base::{Root, RootPlugin, TooltipOverlay};
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, Global, IntoElement, ParentElement as _, Render, Window,
-    div, px,
+    App, AppContext as _, Context, Entity, Global, IntoElement, ParentElement as _, Render,
+    Styled as _, Window, div, px,
 };
 
 use crate::a11y::{Announcer, AnnouncerHost};
@@ -49,6 +49,12 @@ impl ChronoRootPlugin {
         cx.observe_global::<Announcer>(|_, cx| cx.notify()).detach();
         cx.observe_global::<ChronoTheme>(|_, cx| cx.notify())
             .detach();
+        #[cfg(feature = "components-feedback")]
+        let toast_stack = {
+            let stack = cx.new(ToastStackState::new);
+            cx.observe(&stack, |_, _, cx| cx.notify()).detach();
+            stack
+        };
         Self {
             tooltip_overlay: cx.new(|_| TooltipOverlay::new()),
             #[cfg(feature = "components-overlays")]
@@ -56,7 +62,7 @@ impl ChronoRootPlugin {
             #[cfg(feature = "components-overlays")]
             sheet: None,
             #[cfg(feature = "components-feedback")]
-            toast_stack: cx.new(ToastStackState::new),
+            toast_stack,
             #[cfg(feature = "components-feedback")]
             toast_ticking: false,
         }
@@ -217,6 +223,8 @@ impl Render for ChronoRootPlugin {
         });
 
         let root = div()
+            .absolute()
+            .inset_0()
             .child(AnnouncerHost::new())
             .child(self.tooltip_overlay.clone());
 
