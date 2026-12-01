@@ -3,7 +3,7 @@
 mod builders;
 
 use gpui_kit::base::{
-    Disableable, FocusableExt, LogicalStyledExt, StyledExt as _, TestSupportExt as _,
+    Disableable, FocusableExt, LogicalStyledExt, Selectable, StyledExt as _, TestSupportExt as _,
 };
 use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder;
@@ -69,6 +69,24 @@ impl Disableable for GridCellButton {
     fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
+    }
+}
+
+impl Selectable for GridCellButton {
+    fn selected(mut self, selected: bool) -> Self {
+        self.aria_selected = Some(selected);
+        self
+    }
+
+    fn is_selected(&self) -> bool {
+        self.aria_selected.unwrap_or(false)
+    }
+}
+
+impl GridCellButton {
+    #[cfg(feature = "components-menus")]
+    pub(crate) fn element_id(&self) -> ElementId {
+        self.id.clone()
     }
 }
 

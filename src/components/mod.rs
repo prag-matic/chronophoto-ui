@@ -17,6 +17,8 @@ pub mod forms;
 pub mod indicators;
 #[cfg(feature = "components-layout")]
 pub mod layout;
+#[cfg(feature = "components-menus")]
+pub mod menus;
 #[cfg(feature = "components-navigation")]
 pub mod navigation;
 #[cfg(feature = "components-overlays")]
@@ -32,6 +34,8 @@ mod forms_tests;
 mod hardening_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod layout_navigation_overlays_tests;
+#[cfg(all(test, feature = "test-support", feature = "components-core"))]
+mod overlays_menus_p1_tests;
 
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod gpui_tests {
@@ -238,15 +242,10 @@ mod gpui_tests {
     #[gpui_kit::test]
     fn alert_banner_height_matches_with_and_without_actions(cx: &mut TestAppContext) {
         use gpui_kit::base::ElementExt as _;
-        use gpui_kit::{Bounds, Context, Render, Styled, Window};
+        use gpui_kit::{Bounds, Context, Pixels, Render, Styled, Window};
         use std::sync::{Arc, Mutex};
 
-        type BoundsPair = Arc<
-            Mutex<(
-                Option<Bounds<gpui_kit::Pixels>>,
-                Option<Bounds<gpui_kit::Pixels>>,
-            )>,
-        >;
+        type BoundsPair = Arc<Mutex<(Option<Bounds<Pixels>>, Option<Bounds<Pixels>>)>>;
 
         cx.update(|cx| gpui_kit::init(cx));
         let captured: BoundsPair = Arc::default();

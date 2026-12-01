@@ -1,5 +1,8 @@
 //! Application bootstrap (`chronophoto_ui::init`) and [`ChronoRootPlugin`].
 
+#[cfg(feature = "components-overlays")]
+use std::rc::Rc;
+
 use gpui_kit::base::{Root, RootPlugin, TooltipOverlay};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, Global, IntoElement, ParentElement as _, Render, Window,
@@ -7,7 +10,14 @@ use gpui_kit::{
 };
 
 use crate::a11y::{Announcer, AnnouncerHost};
+#[cfg(feature = "components-overlays")]
+use crate::components::overlays::{AlertDialog, Sheet};
 use crate::theme::ChronoTheme;
+
+#[cfg(feature = "components-overlays")]
+type AlertDialogBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AlertDialog>;
+#[cfg(feature = "components-overlays")]
+type SheetBuilder = Rc<dyn Fn(&mut Window, &mut App) -> Sheet>;
 
 #[derive(Default)]
 struct ChronoInitialized;
@@ -20,6 +30,10 @@ impl Global for ChronoInitialized {}
 /// [`RootPlugin::prepare`] and mounts [`AnnouncerHost`] and `TooltipOverlay` (`LayerPriority::TOOLTIP = 200`).
 pub struct ChronoRootPlugin {
     tooltip_overlay: Entity<TooltipOverlay>,
+    #[cfg(feature = "components-overlays")]
+    alert_dialog: Option<(AlertDialogBuilder, bool)>,
+    #[cfg(feature = "components-overlays")]
+    sheet: Option<(SheetBuilder, bool)>,
 }
 
 impl ChronoRootPlugin {
@@ -29,6 +43,10 @@ impl ChronoRootPlugin {
             .detach();
         Self {
             tooltip_overlay: cx.new(|_| TooltipOverlay::new()),
+            #[cfg(feature = "components-overlays")]
+            alert_dialog: None,
+            #[cfg(feature = "components-overlays")]
+            sheet: None,
         }
     }
 
@@ -37,13 +55,89 @@ impl ChronoRootPlugin {
         let plugin = root.read(cx).plugin::<Self>()?;
         Some(plugin.read(cx).tooltip_overlay.clone())
     }
+
+    #[cfg(feature = "components-overlays")]
+    fn with_plugin(window: &Window, cx: &mut App, f: impl FnOnce(&mut Self, &mut Context<Self>)) {
+        if let Some(Some(root)) = window.root::<Root>()
+            && let Some(plugin) = root.read(cx).plugin::<Self>()
+        {
+            plugin.update(cx, |this, cx| {
+                f(this, cx);
+                cx.notify();
+            });
+        }
+    }
+
+    /// Opens a window-hosted [`AlertDialog`] inside [`ChronoRootPlugin`].
+    #[cfg(feature = "components-overlays")]
+    pub fn open_alert_dialog(
+        window: &Window,
+        cx: &mut App,
+        build: impl Fn(&mut Window, &mut App) -> AlertDialog + 'static,
+    ) {
+        Self::with_plugin(window, cx, |this, _| {
+            this.alert_dialog = Some((Rc::new(build), true));
+        });
+    }
+
+    /// Closes the active window-hosted [`AlertDialog`].
+    #[cfg(feature = "components-overlays")]
+    pub fn close_alert_dialog(window: &Window, cx: &mut App) {
+        Self::with_plugin(window, cx, |this, _| {
+            if let Some((_, open)) = &mut this.alert_dialog {
+                *open = false;
+            }
+        });
+    }
+
+    /// Opens a window-hosted [`Sheet`] inside [`ChronoRootPlugin`].
+    #[cfg(feature = "components-overlays")]
+    pub fn open_sheet(
+        window: &Window,
+        cx: &mut App,
+        build: impl Fn(&mut Window, &mut App) -> Sheet + 'static,
+    ) {
+        Self::with_plugin(window, cx, |this, _| {
+            this.sheet = Some((Rc::new(build), true));
+        });
+    }
+
+    /// Closes the active window-hosted [`Sheet`].
+    #[cfg(feature = "components-overlays")]
+    pub fn close_sheet(window: &Window, cx: &mut App) {
+        Self::with_plugin(window, cx, |this, _| {
+            if let Some((_, open)) = &mut this.sheet {
+                *open = false;
+            }
+        });
+    }
 }
 
 impl Render for ChronoRootPlugin {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div()
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(not(feature = "components-overlays"))]
+        let _ = (window, cx);
+        #[cfg(feature = "components-overlays")]
+        let alert = self.alert_dialog.as_ref().map(|(build, open)| {
+            build(window, cx)
+                .open(*open)
+                .on_close(|w, cx| Self::close_alert_dialog(w, cx))
+        });
+        #[cfg(feature = "components-overlays")]
+        let sheet = self.sheet.as_ref().map(|(build, open)| {
+            build(window, cx)
+                .open(*open)
+                .on_close(|w, cx| Self::close_sheet(w, cx))
+        });
+
+        let root = div()
             .child(AnnouncerHost::new())
-            .child(self.tooltip_overlay.clone())
+            .child(self.tooltip_overlay.clone());
+
+        #[cfg(feature = "components-overlays")]
+        let root = root.children(alert).children(sheet);
+
+        root
     }
 }
 

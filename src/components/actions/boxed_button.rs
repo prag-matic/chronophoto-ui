@@ -144,6 +144,13 @@ impl GridBoxedButton {
     }
 }
 
+impl GridBoxedButton {
+    #[cfg(feature = "components-menus")]
+    pub(crate) fn element_id(&self) -> ElementId {
+        self.id.clone()
+    }
+}
+
 impl Styled for GridBoxedButton {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style

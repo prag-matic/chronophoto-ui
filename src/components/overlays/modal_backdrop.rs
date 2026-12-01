@@ -73,7 +73,9 @@ pub struct ModalBackdrop {
     card: AnyElement,
     open: bool,
     close_on_escape: bool,
+    close_on_backdrop_press: bool,
     focus_trap: bool,
+    role: Role,
     accessibility_label: Option<SharedString>,
     aria_description: Option<SharedString>,
     focus_handle: Option<FocusHandle>,
@@ -90,7 +92,9 @@ impl ModalBackdrop {
             card: card.into_any_element(),
             open: true,
             close_on_escape: true,
+            close_on_backdrop_press: true,
             focus_trap: true,
+            role: Role::Dialog,
             accessibility_label: None,
             aria_description: None,
             focus_handle: None,
@@ -108,6 +112,18 @@ impl ModalBackdrop {
     /// Sets whether pressing `Escape` invokes [`Self::on_close`] (defaults to `true`).
     pub fn close_on_escape(mut self, close: bool) -> Self {
         self.close_on_escape = close;
+        self
+    }
+
+    /// Sets whether clicking the backdrop scrim invokes [`Self::on_close`] (defaults to `true`).
+    pub fn close_on_backdrop_press(mut self, close: bool) -> Self {
+        self.close_on_backdrop_press = close;
+        self
+    }
+
+    /// Overrides the accessibility role (defaults to [`Role::Dialog`]).
+    pub fn role(mut self, role: Role) -> Self {
+        self.role = role;
         self
     }
 
@@ -220,7 +236,7 @@ impl ModalBackdrop {
 
         let container = div()
             .id(self.id)
-            .role(Role::Dialog)
+            .role(self.role)
             .when_some(self.accessibility_label, |el, label| el.aria_label(label))
             .when_some(self.aria_description, |el, desc| el.aria_description(desc))
             .absolute()
@@ -244,9 +260,12 @@ impl ModalBackdrop {
                     }
                 })
             })
-            .when_some(self.open.then_some(close_cb).flatten(), |el, handler| {
-                el.on_click(move |_, window, cx| handler(window, cx))
-            })
+            .when_some(
+                (self.open && self.close_on_backdrop_press)
+                    .then_some(close_cb)
+                    .flatten(),
+                |el, handler| el.on_click(move |_, window, cx| handler(window, cx)),
+            )
             .child(card_stop)
             .refine_style(&self.style)
             .a11y_modal(true)
