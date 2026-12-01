@@ -4,6 +4,21 @@ use gpui_kit::*;
 
 /// Persistent state for [`super::Select`] managing open state, selection, highlight, and focus
 /// restore.
+///
+/// # Examples
+///
+/// ```rust,no_run
+/// use chronophoto_ui::components::forms::SelectState;
+/// use gpui_kit::*;
+///
+/// fn init_select(cx: &mut App) -> Entity<SelectState<&'static str>> {
+///     cx.new(|cx| {
+///         let mut state = SelectState::new(cx);
+///         state.set_selected(Some("raw"), cx);
+///         state
+///     })
+/// }
+/// ```
 pub struct SelectState<T: Clone + PartialEq + 'static> {
     pub(super) open: bool,
     pub(super) selected: Option<T>,

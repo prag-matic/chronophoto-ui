@@ -60,6 +60,19 @@ pub(super) type RovingRegistry = Rc<RefCell<RovingGroupState>>;
 
 /// Single-tab-stop roving focus container supporting `Vertical`, `Horizontal`, and `Grid`
 /// arrow navigation, RTL mirroring, `Home`/`End`, wrapping, disabled skipping, and typeahead.
+///
+/// # Examples
+///
+/// ```rust,no_run
+/// use chronophoto_ui::components::shared::{RovingAxis, RovingFocusGroup, RovingFocusItem};
+/// use gpui_kit::ParentElement as _;
+///
+/// let _group = RovingFocusGroup::new("toolbar-group")
+///     .axis(RovingAxis::Horizontal)
+///     .wrap(true)
+///     .child(RovingFocusItem::new("item-a"))
+///     .child(RovingFocusItem::new("item-b"));
+/// ```
 #[derive(IntoElement)]
 pub struct RovingFocusGroup {
     id: ElementId,

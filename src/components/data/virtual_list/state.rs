@@ -2,6 +2,17 @@ use gpui_kit::base::VirtualListScrollHandle;
 use gpui_kit::*;
 
 /// State entity backing [`super::VirtualList`].
+///
+/// # Examples
+///
+/// ```rust,no_run
+/// use chronophoto_ui::components::data::VirtualListState;
+/// use gpui_kit::*;
+///
+/// fn init_virtual_list(cx: &mut App) -> Entity<VirtualListState> {
+///     cx.new(|cx| VirtualListState::new(10_000, cx))
+/// }
+/// ```
 pub struct VirtualListState {
     pub(super) scroll_handle: VirtualListScrollHandle,
     pub(super) item_count: usize,

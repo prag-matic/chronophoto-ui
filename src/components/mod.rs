@@ -42,6 +42,8 @@ mod layout_navigation_overlays_tests;
 mod nav_layout_p1_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod overlays_menus_p1_tests;
+#[cfg(all(test, feature = "test-support", feature = "components-core"))]
+mod reflow_rtl_tests;
 
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod gpui_tests {

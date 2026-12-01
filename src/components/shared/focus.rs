@@ -28,6 +28,15 @@ pub enum FocusRingStyle {
 /// Driven by `DesignTokens.chrome.focus_ring_width` (`2px` default), `focus_ring_offset`,
 /// and `indicator_bar_width` (`3px` default), and gated on
 /// `FocusableExt::is_focus_ring_enabled() && window.last_input_was_keyboard()`.
+///
+/// # Examples
+///
+/// ```rust,no_run
+/// use chronophoto_ui::components::shared::FocusRing;
+///
+/// let _rail = FocusRing::rail().focused(true);
+/// let _halo = FocusRing::outer_halo().focused(true);
+/// ```
 #[derive(IntoElement)]
 pub struct FocusRing {
     kind: FocusRingStyle,

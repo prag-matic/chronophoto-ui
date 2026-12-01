@@ -3,6 +3,17 @@ use gpui_kit::*;
 
 /// Persistent state for [`super::Combobox`] owning the embedded `InputState` search field,
 /// open state, single/multi selection, highlight index, and `previous_focus` restoration.
+///
+/// # Examples
+///
+/// ```rust,no_run
+/// use chronophoto_ui::components::forms::ComboboxState;
+/// use gpui_kit::*;
+///
+/// fn init_combobox(window: &mut Window, cx: &mut App) -> Entity<ComboboxState<&'static str>> {
+///     cx.new(|cx| ComboboxState::new(window, cx))
+/// }
+/// ```
 pub struct ComboboxState<T: Clone + PartialEq + 'static> {
     pub(super) open: bool,
     pub(super) selected: Vec<T>,

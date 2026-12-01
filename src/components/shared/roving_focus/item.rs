@@ -8,6 +8,16 @@ use gpui_kit::{
 use super::RovingFocusGroup;
 
 /// Convenience wrapper for participating in a [`RovingFocusGroup`] with an arbitrary element.
+///
+/// # Examples
+///
+/// ```rust,no_run
+/// use chronophoto_ui::components::shared::RovingFocusItem;
+///
+/// let _item = RovingFocusItem::new("nav-row-1")
+///     .typeahead_label("Catalog")
+///     .disabled(false);
+/// ```
 #[derive(IntoElement)]
 pub struct RovingFocusItem {
     id: ElementId,

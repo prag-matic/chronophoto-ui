@@ -37,6 +37,20 @@ jobs:
       - name: Format check
         run: cargo fmt --all -- --check
 
+      - name: Source file size check
+        run: cargo xtask check-size
+
+      - name: Feature compilation matrix
+        shell: bash
+        run: |
+          cargo check --no-default-features
+          for feat in actions indicators layout navigation overlays forms menus data feedback; do
+            cargo check --no-default-features --features "components-$feat"
+          done
+          cargo check --features full
+          cargo check --features test-support
+          cargo check --features inspector
+
       - name: Test (default features)
         run: cargo test
 
@@ -46,8 +60,8 @@ jobs:
       - name: Test (test-support)
         run: cargo test --features test-support
 
-      - name: Check examples (inspector)
-        run: cargo check --examples --features inspector
+      - name: Test examples (inspector)
+        run: cargo test --examples --features inspector
 
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings

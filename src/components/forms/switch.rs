@@ -267,6 +267,7 @@ impl RenderOnce for Switch {
             .flex_row_dir(cx)
             .items_center()
             .gap(gap_sm)
+            .min_h(px(24.0))
             .when(!self.disabled, |el| el.cursor_pointer())
             .when(self.disabled, |el| el.cursor_default())
             .child(housing)

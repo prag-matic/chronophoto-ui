@@ -284,6 +284,7 @@ impl RenderOnce for Checkbox {
                 ))
             })
             .when_some(self.trailing, |el, trailing| el.child(trailing))
+            .min_h(px(24.0))
             .refine_style(&self.style);
         RenderOnce::render(checkbox, window, cx)
     }
