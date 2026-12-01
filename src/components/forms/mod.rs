@@ -1,18 +1,30 @@
 //! Text input wrappers, form field containers, and core form controls.
 
 pub mod checkbox;
+pub mod combobox;
 pub mod compact_input_row;
 pub mod form_field;
 pub mod input_box;
+pub mod number_input;
 pub mod radio_group;
+pub mod select;
+pub mod select_option;
+pub mod slider;
 pub mod switch;
+pub mod textarea;
 
 pub use checkbox::*;
+pub use combobox::*;
 pub use compact_input_row::*;
 pub use form_field::*;
 pub use input_box::*;
+pub use number_input::*;
 pub use radio_group::*;
+pub use select::*;
+pub use select_option::*;
+pub use slider::*;
 pub use switch::*;
+pub use textarea::*;
 
 use gpui_kit::*;
 
