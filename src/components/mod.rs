@@ -35,6 +35,8 @@ mod hardening_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod layout_navigation_overlays_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
+mod nav_layout_p1_tests;
+#[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod overlays_menus_p1_tests;
 
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
