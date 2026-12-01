@@ -3,6 +3,10 @@
 //! Usage:
 //! - `cargo xtask new-element <category> <PascalName> [--specimen]`
 //! - `cargo xtask check-size [--max-lines 300]`
+//! - `cargo xtask ci`
+//! - `cargo xtask install-hooks`
+
+mod ci;
 
 use std::env;
 use std::fs;
@@ -29,6 +33,20 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Some("ci") => match ci::cmd_ci() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("error: {err}");
+                ExitCode::FAILURE
+            }
+        },
+        Some("install-hooks") => match ci::cmd_install_hooks() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("error: {err}");
+                ExitCode::FAILURE
+            }
+        },
         _ => {
             print_usage();
             ExitCode::FAILURE
@@ -43,7 +61,11 @@ fn print_usage() {
            new-element <category> <PascalName> [--specimen]\n    \
              Scaffold a RenderOnce component file and register it in components/<category>/mod.rs.\n  \
            check-size [--max-lines <N>]\n    \
-             Verify all .rs files under src/ and examples/ stay within the line budget (default {DEFAULT_MAX_LINES})."
+             Verify all .rs files under src/ and examples/ stay within the line budget (default {DEFAULT_MAX_LINES}).\n  \
+           ci\n    \
+             Run fmt, check-size, 9-feature matrix, tests, clippy, and rustdoc.\n  \
+           install-hooks\n    \
+             Install .git/hooks/pre-commit running fmt --check and check-size."
     );
 }
 
@@ -77,7 +99,9 @@ fn cmd_new_element(args: &[String]) -> Result<(), String> {
         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
         || category.is_empty()
     {
-        return Err(format!("category '{category}' must be non-empty snake_case"));
+        return Err(format!(
+            "category '{category}' must be non-empty snake_case"
+        ));
     }
     if !pascal_name
         .chars()
@@ -260,8 +284,8 @@ fn cmd_check_size(args: &[String]) -> Result<(), String> {
 
     let mut violations = Vec::new();
     for path in &files {
-        let content =
-            fs::read_to_string(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
+        let content = fs::read_to_string(path)
+            .map_err(|e| format!("failed to read {}: {e}", path.display()))?;
         let line_count = content.lines().count();
         let rel = path.to_string_lossy().replace('\\', "/");
         let budget = ALLOWLISTED_FILES
