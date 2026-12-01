@@ -4,11 +4,11 @@
 use std::sync::{Arc, Mutex};
 
 use gpui_kit::accesskit::{self, Live};
-use gpui_kit::base::{Disableable, FocusableExt, LayoutDirection, Root, Selectable, test_support};
+use gpui_kit::base::{FocusableExt, LayoutDirection, Root, Selectable, test_support};
 use gpui_kit::{
-    AppContext as _, Context, Element, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, KeyUpEvent, Keystroke, ParentElement as _, Render, RenderOnce as _, Role,
-    Styled as _, TestAppContext, Window, WindowAppearance, canvas, div, px,
+    AppContext as _, Context, Element, FocusHandle, IntoElement, KeyDownEvent, KeyUpEvent,
+    Keystroke, ParentElement as _, Render, RenderOnce as _, Role, Styled as _, TestAppContext,
+    Window, WindowAppearance, canvas, div, px,
 };
 
 use super::actions::{GridBoxedButton, GridCellButton};

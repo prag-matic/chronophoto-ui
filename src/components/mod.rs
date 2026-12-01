@@ -26,19 +26,19 @@ pub mod overlays;
 mod actions_indicators_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod hardening_tests;
+#[cfg(all(test, feature = "test-support", feature = "components-core"))]
+mod layout_navigation_overlays_tests;
 
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod gpui_tests {
-    use super::actions::{GridBoxedButton, GridCellButton};
-    use super::forms::{GridCompactInputRow, GridInputBox};
-    use super::indicators::{
-        AlertBanner, GridBadge, GridProgressTrack, GridSelectionBar, GridStatusDot,
-    };
-    use super::layout::{BrandPlate, GridKvRow, GridSectionHeader, SashAxis, SplitSash};
-    use super::navigation::{GridCheckOptionRow, GridDropdownSurface, GridNavRow};
-    use super::overlays::{GridModalFooter, ModalBackdrop, ModalPlate};
-    use super::shared::{
-        AlertTone, BadgeTone, CellBorder, ControlSized as _, GridTone, NavRowTone,
+    use super::{
+        actions::{GridBoxedButton, GridCellButton},
+        forms::{GridCompactInputRow, GridInputBox},
+        indicators::{AlertBanner, GridBadge, GridProgressTrack, GridSelectionBar, GridStatusDot},
+        layout::{BrandPlate, GridKvRow, GridSectionHeader, SashAxis, SplitSash},
+        navigation::{GridCheckOptionRow, GridDropdownSurface, GridNavRow},
+        overlays::{GridModalFooter, ModalBackdrop, ModalPlate},
+        shared::{AlertTone, BadgeTone, CellBorder, ControlSized as _, GridTone, NavRowTone},
     };
     use crate::theme::apply_theme;
     use gpui_kit::assets::{IconName, IconNamed};
@@ -134,6 +134,7 @@ mod gpui_tests {
                                 .readout("240 px · DEFAULT"),
                         )
                         .child(ModalBackdrop::new(
+                            "smoke-modal",
                             ModalPlate::new(px(400.0))
                                 .child(div().child("Body"))
                                 .footer(
@@ -284,14 +285,8 @@ mod gpui_tests {
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let (with_action, without_action) = *captured.lock().unwrap();
-        let h_with = with_action
-            .expect("banner with action should measure")
-            .size
-            .height;
-        let h_without = without_action
-            .expect("banner without action should measure")
-            .size
-            .height;
+        let h_with = with_action.expect("with action").size.height;
+        let h_without = without_action.expect("without action").size.height;
         assert_eq!(h_with, px(32.0));
         assert_eq!(h_with, h_without);
     }

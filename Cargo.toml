@@ -20,10 +20,10 @@ components-core = [
 ]
 components-actions = []
 components-indicators = ["components-actions"]
-components-navigation = []
+components-navigation = ["components-indicators", "components-layout"]
 components-forms = []
-components-layout = []
-components-overlays = []
+components-layout = ["components-indicators"]
+components-overlays = ["components-actions", "components-navigation"]
 full = ["mica", "components-core"]
 
 test-support = ["gpui-kit/test-support"]

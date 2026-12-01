@@ -2,26 +2,47 @@
 
 use std::rc::Rc;
 
+use gpui_kit::accesskit;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::{
+    Disableable, FocusableExt, LogicalStyledExt, Selectable, StyledExt as _, TestSupportExt as _,
+};
 use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
+use crate::a11y::A11yExt as _;
 use crate::components::shared::{
-    ClickHandler, GridTooltipExt as _, apply_interactive_focus, focus_ring_color,
-    focus_ring_overlay, is_keyboard_focused, resolve_focus_handle, resolve_mono_font,
+    ClickHandler, ControlSize, ControlSized, FocusRing, GridTooltipExt as _,
+    apply_interactive_focus, resolve_focus_handle, resolve_mono_font,
 };
 use crate::theme::ChronoAppExt;
 
-/// Checkable option row (`surface_selected` / `surface_hover`, `12px` checkmark slot,
-/// monospace label, and optional right-aligned metadata) shared across dropdown panels.
+/// Checkable option row (default `Md = 28px`, `surface_selected` / `surface_hover`, scaled `12px`
+/// checkmark slot, monospace label, Rail Focus, and optional right-aligned metadata).
+///
+/// # Examples
+///
+/// ```
+/// use chronophoto_ui::prelude::*;
+/// use chronophoto_ui::components::navigation::GridCheckOptionRow;
+///
+/// let opt = GridCheckOptionRow::new("opt-dark", "Dark Mode")
+///     .selected(true)
+///     .md()
+///     .disabled(false);
+/// assert!(opt.is_selected());
+/// ```
 #[derive(IntoElement)]
 pub struct GridCheckOptionRow {
     id: ElementId,
+    style: StyleRefinement,
+    control_size: ControlSize,
     height: Option<Pixels>,
     label: SharedString,
     selected: bool,
     disabled: bool,
+    focus_ring_enabled: bool,
     tab_stop: bool,
     tooltip: Option<SharedString>,
     accessibility_label: Option<SharedString>,
@@ -31,15 +52,17 @@ pub struct GridCheckOptionRow {
 }
 
 impl GridCheckOptionRow {
-    /// Creates a new [`GridCheckOptionRow`] with `id` and `label` (defaults to scaled
-    /// `section_header_height`).
+    /// Creates a new [`GridCheckOptionRow`] with `id` and `label` (defaults to `ControlSize::Md`).
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
+            style: StyleRefinement::default(),
+            control_size: ControlSize::Md,
             height: None,
             label: label.into(),
             selected: false,
             disabled: false,
+            focus_ring_enabled: true,
             tab_stop: true,
             tooltip: None,
             accessibility_label: None,
@@ -49,7 +72,7 @@ impl GridCheckOptionRow {
         }
     }
 
-    /// Sets the row height (defaults to scaled `section_header_height`).
+    /// Overrides the row height (scaled by `ui_scale`; defaults to `ControlSize::Md`).
     pub fn height(mut self, height: Pixels) -> Self {
         self.height = Some(height);
         self
@@ -107,41 +130,105 @@ impl GridCheckOptionRow {
     }
 }
 
+impl Styled for GridCheckOptionRow {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl Disableable for GridCheckOptionRow {
+    fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+}
+
+impl Selectable for GridCheckOptionRow {
+    fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    fn is_selected(&self) -> bool {
+        self.selected
+    }
+}
+
+impl FocusableExt for GridCheckOptionRow {
+    fn focus_ring(mut self, enabled: bool) -> Self {
+        self.focus_ring_enabled = enabled;
+        self
+    }
+
+    fn is_focus_ring_enabled(&self) -> bool {
+        self.focus_ring_enabled
+    }
+}
+
+impl ControlSized for GridCheckOptionRow {
+    fn control_size(mut self, size: ControlSize) -> Self {
+        self.control_size = size;
+        self
+    }
+}
+
 impl RenderOnce for GridCheckOptionRow {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let focus_handle = resolve_focus_handle(&self.id, self.focus_handle.as_ref(), window, cx);
-        let is_focused = is_keyboard_focused(&focus_handle, self.disabled, window);
+        let is_focused = focus_handle.is_focused(window);
         let aria_label = self
             .accessibility_label
             .clone()
             .unwrap_or_else(|| self.label.clone());
 
-        let chrono = cx.chrono();
-        let palette = &chrono.palette;
-        let text_size = chrono.typography.scale(chrono.tokens.typography.micro.size);
-        let row_height = self.height.unwrap_or_else(|| {
-            chrono
-                .typography
-                .scale(chrono.tokens.chrome.section_header_height)
-        });
-        let h_pad = chrono.tokens.spacing.sm;
+        let (palette, text_size, row_height, check_size, h_pad) = {
+            let chrono = cx.chrono();
+            (
+                chrono.palette,
+                chrono
+                    .typography
+                    .scale_token(chrono.tokens.typography.micro),
+                self.height
+                    .map(|h| chrono.typography.scale(h))
+                    .unwrap_or_else(|| self.control_size.scaled_height(chrono)),
+                chrono.typography.scale(px(12.0)),
+                chrono.tokens.spacing.sm,
+            )
+        };
         let mono = resolve_mono_font(cx);
         let hover_bg = palette.surface_hover.hsla();
-        let ring_col = focus_ring_color(palette, false);
+        let label_color = if self.disabled {
+            palette.disabled_text.hsla()
+        } else if self.selected {
+            palette.chrome_text.hsla()
+        } else {
+            palette.chrome_muted.hsla()
+        };
+        let check_color = if self.disabled {
+            palette.disabled_text.hsla()
+        } else {
+            palette.accent.hsla()
+        };
 
         let root = div()
             .id(self.id)
             .role(Role::CheckBox)
             .aria_label(aria_label)
+            .aria_toggled(match self.selected {
+                true => accesskit::Toggled::True,
+                false => accesskit::Toggled::False,
+            })
             .relative()
-            .h(row_height)
+            .min_h(row_height)
             .min_w_0()
             .px(h_pad)
-            .flex()
+            .flex_row_dir(cx)
             .items_center()
             .justify_between()
             .gap(h_pad)
-            .bg(if self.selected {
+            .bg(if self.disabled {
+                palette.disabled_bg.hsla()
+            } else if self.selected {
                 palette.surface_selected.hsla()
             } else {
                 Hsla::transparent_black()
@@ -151,7 +238,6 @@ impl RenderOnce for GridCheckOptionRow {
             })
             .when(self.disabled, |el| {
                 el.cursor_default()
-                    .opacity(0.55)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             })
             .when_some(self.tooltip, |el, tip| el.grid_tooltip(tip))
@@ -162,13 +248,13 @@ impl RenderOnce for GridCheckOptionRow {
             .child(
                 div()
                     .flex_1()
-                    .flex()
+                    .flex_row_dir(cx)
                     .items_center()
                     .gap_1p5()
                     .min_w_0()
                     .child(
                         div()
-                            .w(px(12.0))
+                            .w(check_size)
                             .flex_shrink_0()
                             .flex()
                             .items_center()
@@ -176,8 +262,8 @@ impl RenderOnce for GridCheckOptionRow {
                             .when(self.selected, |el| {
                                 el.child(
                                     Icon::new(IconName::Check)
-                                        .size(px(12.0))
-                                        .text_color(palette.accent.hsla()),
+                                        .size(check_size)
+                                        .text_color(check_color),
                                 )
                             }),
                     )
@@ -192,19 +278,22 @@ impl RenderOnce for GridCheckOptionRow {
                             } else {
                                 FontWeight::NORMAL
                             })
-                            .text_color(if self.selected && !self.disabled {
-                                palette.chrome_text.hsla()
-                            } else {
-                                palette.chrome_muted.hsla()
-                            })
+                            .text_color(label_color)
                             .truncate()
                             .child(self.label),
                     ),
             )
             .when_some(self.trailing, |el, right| el.child(right))
-            .when(is_focused, |el| {
-                el.child(focus_ring_overlay(ring_col, px(0.0)))
-            });
+            .when(!self.disabled, |el| {
+                el.child(
+                    FocusRing::rail()
+                        .focused(is_focused)
+                        .focus_ring(self.focus_ring_enabled),
+                )
+            })
+            .refine_style(&self.style)
+            .a11y_disabled(self.disabled)
+            .test_support();
 
         apply_interactive_focus(root, &focus_handle, self.tab_stop, self.disabled, window)
     }

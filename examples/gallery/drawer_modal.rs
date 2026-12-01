@@ -243,6 +243,7 @@ impl GalleryApp {
         let palette = cx.chrono().palette;
         let entity = cx.entity().clone();
         ModalBackdrop::new(
+            "calibration-modal",
             ModalPlate::new(px(440.0))
                 .child(
                     div()

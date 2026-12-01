@@ -151,6 +151,7 @@ impl Render for ModalHarness {
             )
             .child(
                 ModalBackdrop::new(
+                    "hardening-modal",
                     ModalPlate::new(px(320.0))
                         .child(div().child("Confirm"))
                         .footer(
