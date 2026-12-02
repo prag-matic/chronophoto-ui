@@ -158,6 +158,7 @@ impl RenderOnce for Card {
         let title_size = chrono
             .typography
             .scale_token(chrono.tokens.typography.heading);
+        let body_size = chrono.typography.scale_token(chrono.tokens.typography.body);
         let sub_size = chrono
             .typography
             .scale_token(chrono.tokens.typography.micro);
@@ -201,8 +202,8 @@ impl RenderOnce for Card {
                 gap,
                 fg,
                 palette.surface_muted.hsla(),
-                sans,
-                mono,
+                sans.clone(),
+                mono.clone(),
                 cx,
             )
         });
@@ -227,14 +228,26 @@ impl RenderOnce for Card {
                 el.child(
                     div()
                         .p(pad)
+                        .flex_1()
                         .flex()
                         .flex_col()
                         .gap(gap)
+                        .font_family(sans)
+                        .text_size(body_size)
                         .children(self.children),
                 )
             })
             .when_some(self.footer, |el, ftr| {
-                el.child(div().p(pad).border_t_1().border_color(border).child(ftr))
+                el.child(
+                    div()
+                        .p(pad)
+                        .border_t_1()
+                        .border_color(border)
+                        .font_family(mono)
+                        .text_size(sub_size)
+                        .text_color(palette.surface_muted.hsla())
+                        .child(ftr),
+                )
             });
 
         let root = div()

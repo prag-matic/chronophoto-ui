@@ -5,7 +5,7 @@ use gpui_kit::base::{LogicalStyledExt as _, StyledExt as _, TestSupportExt as _}
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::components::shared::resolve_mono_font;
+use crate::components::shared::{resolve_mono_font, resolve_sans_font};
 use crate::theme::ChronoAppExt;
 
 /// Sectioned `0px` `1px`-bordered `GroupBox` (`Role::Region`) with optional
@@ -96,7 +96,9 @@ impl RenderOnce for GroupBox {
         let hdr_size = chrono
             .typography
             .scale_token(chrono.tokens.typography.micro);
+        let body_size = chrono.typography.scale_token(chrono.tokens.typography.body);
         let mono = resolve_mono_font(cx);
+        let sans = resolve_sans_font(cx);
 
         let a11y_label = self.accessibility_label.or_else(|| self.title.clone());
         let header_el = if let Some(custom) = self.header {
@@ -104,7 +106,7 @@ impl RenderOnce for GroupBox {
         } else {
             self.title.map(|t| {
                 div()
-                    .font_family(mono)
+                    .font_family(mono.clone())
                     .text_size(hdr_size)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(palette.surface_muted.hsla())
@@ -141,9 +143,13 @@ impl RenderOnce for GroupBox {
                 el.child(
                     div()
                         .p(pad)
+                        .flex_1()
                         .flex()
                         .flex_col()
                         .gap(gap)
+                        .font_family(sans)
+                        .text_size(body_size)
+                        .text_color(palette.surface_text.hsla())
                         .children(self.children),
                 )
             })
@@ -157,6 +163,9 @@ impl RenderOnce for GroupBox {
                         .border_color(palette.surface_border.hsla())
                         .flex_row_dir(cx)
                         .items_center()
+                        .font_family(mono)
+                        .text_size(hdr_size)
+                        .text_color(palette.surface_muted.hsla())
                         .child(ftr),
                 )
             })

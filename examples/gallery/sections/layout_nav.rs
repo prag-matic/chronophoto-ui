@@ -23,7 +23,7 @@ impl SpecimenSection for LayoutNavSpecimen {
             id: "layout-nav",
             title: "LAYOUT & NAVIGATION",
             icon: IconName::Layers,
-            count: Some(4),
+            count: Some(7),
         }
     }
 
@@ -125,49 +125,6 @@ impl SpecimenSection for LayoutNavSpecimen {
                             ),
                         )
                         .child(
-                            Breadcrumb::new("gal-breadcrumb")
-                                .max_items(3)
-                                .items([
-                                    BreadcrumbItem::new("Archive"),
-                                    BreadcrumbItem::new("2026"),
-                                    BreadcrumbItem::new("December"),
-                                    BreadcrumbItem::new("Roll 042"),
-                                ])
-                                .on_select(move |idx, _, cx| {
-                                    entity_bc.update(cx, |app, cx| {
-                                        app.record_action(format!("Breadcrumb segment {idx}"), cx);
-                                    });
-                                }),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .gap_3()
-                                .child(
-                                    Card::new("gal-card")
-                                        .w(px(220.0))
-                                        .title("Roll 042")
-                                        .subtitle("PORTRA 400")
-                                        .selected(app.spec.card_selected)
-                                        .on_click(move |_, cx| {
-                                            entity_card.update(cx, |app, cx| {
-                                                app.spec.card_selected = !app.spec.card_selected;
-                                                app.record_action("Toggled Card selection", cx);
-                                            });
-                                        })
-                                        .child(div().child("36 frames · C-41"))
-                                        .footer(div().child("Click to toggle")),
-                                )
-                                .child(
-                                    GroupBox::new("gal-group-box")
-                                        .w(px(220.0))
-                                        .title("EXPORT")
-                                        .child(div().child("TIFF 16-bit · ProPhoto"))
-                                        .footer(div().child("Ready")),
-                                ),
-                        )
-                        .child(
                             Collapsible::new("spec-collapsible")
                                 .open(app.spec.collapsible_open)
                                 .keep_mounted(true)
@@ -181,6 +138,51 @@ impl SpecimenSection for LayoutNavSpecimen {
                                         .text_color(palette.surface_text.hsla())
                                         .child("RGB Histogram · Peak 128 EV"),
                                 ),
+                        ),
+                )
+                .child(Divider::new().label("CONTAINERS & BREADCRUMB"))
+                .child(
+                    Breadcrumb::new("gal-breadcrumb")
+                        .max_items(3)
+                        .items([
+                            BreadcrumbItem::new("Archive"),
+                            BreadcrumbItem::new("2026"),
+                            BreadcrumbItem::new("December"),
+                            BreadcrumbItem::new("Roll 042"),
+                        ])
+                        .on_select(move |idx, _, cx| {
+                            entity_bc.update(cx, |app, cx| {
+                                app.record_action(format!("Breadcrumb segment {idx}"), cx);
+                            });
+                        }),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_start()
+                        .gap_3()
+                        .child(
+                            Card::new("gal-card")
+                                .w(px(220.0))
+                                .title("Roll 042")
+                                .subtitle("PORTRA 400")
+                                .selected(app.spec.card_selected)
+                                .on_click(move |_, cx| {
+                                    entity_card.update(cx, |app, cx| {
+                                        app.spec.card_selected = !app.spec.card_selected;
+                                        app.record_action("Toggled Card selection", cx);
+                                    });
+                                })
+                                .child(div().child("36 frames · C-41"))
+                                .footer(div().child("Click to toggle")),
+                        )
+                        .child(
+                            GroupBox::new("gal-group-box")
+                                .w(px(220.0))
+                                .title("EXPORT")
+                                .child(div().child("TIFF 16-bit · ProPhoto"))
+                                .footer(div().child("Ready")),
                         ),
                 )
                 .into_any_element()
