@@ -227,11 +227,16 @@ impl RenderOnce for GridBoxedButton {
 
         if self.selected && !self.disabled {
             inner = if tone == GridTone::Primary {
-                inner.rest_bg(palette.accent_active.hsla())
+                inner
+                    .rest_bg(palette.accent_active.hsla())
+                    .hover_bg(palette.accent_hover.hsla())
+                    .hover_fg(palette.accent_foreground.hsla())
             } else {
                 inner
                     .rest_bg(palette.surface_selected.hsla())
                     .rest_fg(palette.accent.hsla())
+                    .hover_bg(palette.surface_selected.hsla())
+                    .hover_fg(palette.accent.hsla())
             };
         }
 

@@ -225,6 +225,11 @@ impl RenderOnce for Switch {
         let travel = track_w - shuttle_w - inset * 2.0;
         let shuttle_start = inset + travel * pos;
 
+        let (hover_bg, hover_border) = match self.checked {
+            true => (palette.accent_hover.hsla(), palette.accent_hover.hsla()),
+            false => (palette.surface_hover.hsla(), palette.accent.hsla()),
+        };
+
         let housing = div()
             .relative()
             .w(track_w)
@@ -233,6 +238,9 @@ impl RenderOnce for Switch {
             .bg(track_bg)
             .border_1()
             .border_color(track_border)
+            .when(!self.disabled, |el| {
+                el.group_hover("switch", move |s| s.bg(hover_bg).border_color(hover_border))
+            })
             .flex()
             .items_center()
             .child(
@@ -256,6 +264,7 @@ impl RenderOnce for Switch {
             });
 
         let switch = BaseSwitch::new(self.id)
+            .group("switch")
             .checked(self.checked)
             .disabled(self.disabled)
             .tab_stop(self.tab_stop)

@@ -164,10 +164,16 @@ impl RenderOnce for GridCellButton {
         if self.border.has_end() {
             root = root.border_e(px(1.0), cx).border_color(border_col);
         }
+        let active_bg = if self.tone == GridTone::Primary {
+            palette.accent_active.hsla()
+        } else {
+            palette.surface_selected.hsla()
+        };
         let root = root
             .bg(rest_bg)
             .when(!self.disabled, |el| {
                 el.hover(move |s| s.bg(hover_bg).text_color(hover_fg))
+                    .active(move |s| s.bg(active_bg))
                     .cursor_pointer()
             })
             .when(self.disabled, |el| {

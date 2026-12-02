@@ -69,6 +69,11 @@ impl RenderOnce for RadioOptionItem {
         }
         .hsla();
 
+        let (hover_bg, hover_border) = match self.selected {
+            true => (p.input_bg.hsla(), p.accent_hover.hsla()),
+            false => (p.surface_hover.hsla(), p.accent.hsla()),
+        };
+
         let well = div()
             .relative()
             .w(self.well_size)
@@ -77,6 +82,11 @@ impl RenderOnce for RadioOptionItem {
             .bg(well_bg)
             .border_1()
             .border_color(well_border)
+            .when(!self.disabled, |el| {
+                el.group_hover("radio-opt", move |s| {
+                    s.bg(hover_bg).border_color(hover_border)
+                })
+            })
             .flex()
             .items_center()
             .justify_center()
@@ -97,6 +107,7 @@ impl RenderOnce for RadioOptionItem {
         let top_align = self.pip_size / 3.0;
         let item = div()
             .id(self.id)
+            .group("radio-opt")
             .role(Role::RadioButton)
             .aria_label(self.label.clone())
             .aria_toggled(if self.selected {

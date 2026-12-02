@@ -186,48 +186,49 @@ impl RenderOnce for Checkbox {
         let is_focused = !self.disabled && focus_handle.is_focused(window);
         let aria_label = self.accessibility_label.or_else(|| self.label.clone());
 
-        let (palette, body_size, micro_size, well_size, icon_size, bar_w, bar_h, gap_sm) = {
-            let chrono = cx.chrono();
+        let chrono = cx.chrono();
+        let palette = chrono.palette;
+        let body_size = chrono.typography.scale_token(chrono.tokens.typography.body);
+        let micro_size = chrono
+            .typography
+            .scale_token(chrono.tokens.typography.micro);
+        let well_size = chrono.typography.scale(px(16.0));
+        let icon_size = chrono.typography.scale(px(12.0));
+        let bar_w = chrono.typography.scale(px(8.0));
+        let bar_h = chrono.typography.scale(px(2.0));
+        let is_active = self.state != CheckboxState::Unchecked;
+        let (well_bg, well_border, mark_fg, label_fg) = if self.disabled {
             (
-                chrono.palette,
-                chrono.typography.scale_token(chrono.tokens.typography.body),
-                chrono
-                    .typography
-                    .scale_token(chrono.tokens.typography.micro),
-                chrono.typography.scale(px(16.0)),
-                chrono.typography.scale(px(12.0)),
-                chrono.typography.scale(px(8.0)),
-                chrono.typography.scale(px(2.0)),
-                chrono.tokens.spacing.sm,
+                palette.disabled_bg.hsla(),
+                palette.disabled_border.hsla(),
+                palette.disabled_text.hsla(),
+                palette.disabled_text.hsla(),
+            )
+        } else {
+            let bg = if is_active {
+                palette.accent
+            } else {
+                palette.input_bg
+            }
+            .hsla();
+            let br = if is_active {
+                palette.accent
+            } else {
+                palette.chrome_border
+            }
+            .hsla();
+            (
+                bg,
+                br,
+                palette.accent_foreground.hsla(),
+                palette.chrome_text.hsla(),
             )
         };
-        let mono = resolve_mono_font(cx);
-        let is_active = self.state != CheckboxState::Unchecked;
-        let well_bg = if self.disabled {
-            palette.disabled_bg.hsla()
-        } else if is_active {
-            palette.accent.hsla()
-        } else {
-            palette.input_bg.hsla()
-        };
-        let well_border = if self.disabled {
-            palette.disabled_border.hsla()
-        } else if is_active {
-            palette.accent.hsla()
-        } else {
-            palette.chrome_border.hsla()
-        };
-        let mark_fg = if self.disabled {
-            palette.disabled_text.hsla()
-        } else {
-            palette.accent_foreground.hsla()
-        };
-        let label_fg = if self.disabled {
-            palette.disabled_text.hsla()
-        } else {
-            palette.chrome_text.hsla()
-        };
 
+        let (hover_bg, hover_border) = match is_active {
+            true => (palette.accent_hover.hsla(), palette.accent_hover.hsla()),
+            false => (palette.surface_hover.hsla(), palette.accent.hsla()),
+        };
         let well = div()
             .relative()
             .w(well_size)
@@ -236,6 +237,11 @@ impl RenderOnce for Checkbox {
             .bg(well_bg)
             .border_1()
             .border_color(well_border)
+            .when(!self.disabled, |el| {
+                el.group_hover("checkbox", move |s| {
+                    s.bg(hover_bg).border_color(hover_border)
+                })
+            })
             .flex()
             .items_center()
             .justify_center()
@@ -258,6 +264,7 @@ impl RenderOnce for Checkbox {
             });
 
         let checkbox = BaseCheckbox::new(self.id)
+            .group("checkbox")
             .state(self.state)
             .disabled(self.disabled)
             .tab_stop(self.tab_stop)
@@ -268,13 +275,13 @@ impl RenderOnce for Checkbox {
             })
             .flex_row_dir(cx)
             .items_start()
-            .gap(gap_sm)
+            .gap(chrono.tokens.spacing.sm)
             .when(!self.disabled, |el| el.cursor_pointer())
             .when(self.disabled, |el| el.cursor_default())
             .child(div().pt(bar_h).child(well))
             .when(self.label.is_some() || self.description.is_some(), |el| {
                 el.child(super::control_label_col(
-                    mono,
+                    resolve_mono_font(cx),
                     body_size,
                     micro_size,
                     label_fg,

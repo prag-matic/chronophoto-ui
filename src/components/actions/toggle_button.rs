@@ -200,79 +200,44 @@ impl RenderOnce for ToggleButton {
         let h_pad = self.control_size.horizontal_padding(&chrono.tokens);
         let icon_size = chrono.typography.scale(self.control_size.icon_size());
         let radius = chrono.tokens.radii.control;
-        let text_size = chrono
-            .typography
-            .scale_token(chrono.tokens.typography.micro);
-        let gap = chrono.tokens.spacing.xs;
-        let mono_font = resolve_mono_font(cx);
-
-        let (rest_bg, rest_fg, border_col) = if self.disabled {
-            (
-                palette.disabled_bg.hsla(),
-                palette.disabled_text.hsla(),
-                palette.disabled_border.hsla(),
-            )
-        } else if self.pressed {
-            if self.tone == GridTone::Primary {
-                (
-                    palette.accent_active.hsla(),
-                    palette.accent_foreground.hsla(),
-                    palette.accent.hsla(),
-                )
-            } else {
-                (
-                    palette.surface_selected.hsla(),
-                    palette.accent.hsla(),
-                    palette.accent.hsla(),
-                )
-            }
-        } else {
-            (
-                self.tone.rest_bg(palette),
-                self.tone.rest_fg(palette),
-                self.tone.border_color(palette),
-            )
-        };
-
-        let hover_bg = if self.pressed && self.tone == GridTone::Primary {
-            palette.accent_hover.hsla()
-        } else if self.pressed {
-            palette.surface_selected.hsla()
-        } else {
-            self.tone.hover_bg(palette)
-        };
-        let hover_fg = if self.pressed {
-            rest_fg
-        } else {
-            self.tone.hover_fg(palette)
-        };
-
-        let a11y_label = self.accessibility_label.or_else(|| self.label.clone());
-
+        let (rest_bg, rest_fg, border_col, hover_bg, hover_fg, hover_border, active_bg) =
+            toggle_colors(palette, self.tone, self.pressed, self.disabled);
         let toggle = Toggle::new(self.id.clone())
             .pressed(self.pressed)
             .disabled(self.disabled)
             .tab_stop(self.tab_stop)
             .track_focus(&focus_handle)
-            .when_some(a11y_label, |el, lbl| el.accessibility_label(lbl))
+            .when_some(
+                self.accessibility_label.or_else(|| self.label.clone()),
+                |el, lbl| el.accessibility_label(lbl),
+            )
             .when_some(self.on_change, |el, cb| {
                 el.on_change(move |next, ev, w, cx| cb(next, ev, w, cx))
             })
             .h(height)
             .min_w(height)
             .px(h_pad)
-            .gap(gap)
+            .gap(chrono.tokens.spacing.xs)
             .rounded(radius)
             .border_1()
             .border_color(border_col)
             .bg(rest_bg)
             .text_color(rest_fg)
-            .font_family(mono_font)
-            .text_size(text_size)
+            .font_family(resolve_mono_font(cx))
+            .text_size(
+                chrono
+                    .typography
+                    .scale_token(chrono.tokens.typography.micro),
+            )
             .font_weight(FontWeight::SEMIBOLD)
             .when(!self.disabled, |el| {
                 el.cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
+                    .hover(move |s| {
+                        s.bg(hover_bg)
+                            .text_color(hover_fg)
+                            .border_color(hover_border)
+                    })
+                    .active(move |s| s.bg(active_bg))
             })
             .when_some(self.tooltip, |el, tip| el.grid_tooltip(tip))
             .when_some(self.icon, |el, path| {
@@ -292,4 +257,44 @@ impl RenderOnce for ToggleButton {
             })
             .refine_style(&self.style)
     }
+}
+
+fn toggle_colors(
+    p: &crate::palette::ThemePalette,
+    tone: GridTone,
+    pressed: bool,
+    disabled: bool,
+) -> (Hsla, Hsla, Hsla, Hsla, Hsla, Hsla, Hsla) {
+    if disabled {
+        let (bg, fg, br) = (
+            p.disabled_bg.hsla(),
+            p.disabled_text.hsla(),
+            p.disabled_border.hsla(),
+        );
+        return (bg, fg, br, bg, fg, br, bg);
+    }
+    let prim = usize::from(tone == GridTone::Primary);
+    let act = [p.surface_selected, p.accent_active][prim].hsla();
+    if pressed {
+        let fg = [p.accent, p.accent_foreground][prim].hsla();
+        let h_bg = [p.surface_selected, p.accent_hover][prim].hsla();
+        return (
+            act,
+            fg,
+            p.accent.hsla(),
+            h_bg,
+            fg,
+            p.accent_hover.hsla(),
+            act,
+        );
+    }
+    (
+        tone.rest_bg(p),
+        tone.rest_fg(p),
+        tone.border_color(p),
+        tone.hover_bg(p),
+        tone.hover_fg(p),
+        p.accent.hsla(),
+        act,
+    )
 }

@@ -134,11 +134,18 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Tabs<T> {
                     el.bg(palette.surface_selected.hsla())
                 })
                 .when(!item.disabled, |el| {
-                    el.on_click(move |_, window, cx| {
-                        if let Some(ref f) = on_change {
-                            f(&val_click, window, cx);
-                        }
-                    })
+                    let (hover_bg, hover_fg) = if is_sel && self.variant == TabsVariant::Segmented {
+                        (palette.surface_selected.hsla(), palette.chrome_text.hsla())
+                    } else {
+                        (palette.surface_hover.hsla(), palette.chrome_text.hsla())
+                    };
+                    el.cursor_pointer()
+                        .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
+                        .on_click(move |_, window, cx| {
+                            if let Some(ref f) = on_change {
+                                f(&val_click, window, cx);
+                            }
+                        })
                 })
                 .when_some(item.icon, |el, icon| el.child(icon.size(icon_sz)))
                 .child(div().truncate().child(item.label))
@@ -150,6 +157,10 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Tabs<T> {
                             .aria_label(close_label)
                             .p(close_pad)
                             .cursor_pointer()
+                            .hover(move |s| {
+                                s.bg(palette.surface_hover.hsla())
+                                    .text_color(palette.chrome_text.hsla())
+                            })
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(move |_, window, cx| {
                                 if let Some(ref f) = on_close {
