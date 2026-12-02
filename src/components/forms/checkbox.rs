@@ -263,6 +263,7 @@ impl RenderOnce for Checkbox {
                 )
             });
 
+        let has_desc = self.description.is_some();
         let checkbox = BaseCheckbox::new(self.id)
             .group("checkbox")
             .state(self.state)
@@ -274,11 +275,11 @@ impl RenderOnce for Checkbox {
                 el.on_change(move |next, _ev, window, cx| handler(next, window, cx))
             })
             .flex_row_dir(cx)
-            .items_start()
+            .when_else(has_desc, |el| el.items_start(), |el| el.items_center())
             .gap(chrono.tokens.spacing.sm)
             .when(!self.disabled, |el| el.cursor_pointer())
             .when(self.disabled, |el| el.cursor_default())
-            .child(div().pt(bar_h).child(well))
+            .child(div().when(has_desc, |el| el.pt(bar_h)).child(well))
             .when(self.label.is_some() || self.description.is_some(), |el| {
                 el.child(super::control_label_col(
                     resolve_mono_font(cx),

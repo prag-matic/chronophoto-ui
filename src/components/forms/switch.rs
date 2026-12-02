@@ -188,42 +188,36 @@ impl RenderOnce for Switch {
         let shuttle_w = chrono.typography.scale(px(14.0));
         let shuttle_h = chrono.typography.scale(px(12.0));
         let inset = chrono.typography.scale(px(2.0));
-        let notch_w = chrono.typography.scale(px(2.0));
-        let notch_h = chrono.typography.scale(px(6.0));
-        let gap_sm = chrono.tokens.spacing.sm;
-        let track_bg = if self.disabled {
-            palette.disabled_bg.hsla()
+        let (track_bg, track_border, shuttle_bg, notch_bg, label_fg) = if self.disabled {
+            (
+                palette.disabled_bg.hsla(),
+                palette.disabled_border.hsla(),
+                palette.disabled_text.hsla(),
+                palette.input_bg.hsla(),
+                palette.disabled_text.hsla(),
+            )
         } else if self.checked {
-            palette.accent.hsla()
+            (
+                palette.accent.hsla(),
+                palette.accent.hsla(),
+                palette.accent_foreground.hsla(),
+                palette.accent.hsla(),
+                palette.chrome_text.hsla(),
+            )
         } else {
-            palette.input_bg.hsla()
+            (
+                palette.input_bg.hsla(),
+                palette.chrome_border.hsla(),
+                palette.chrome_text.hsla(),
+                palette.input_bg.hsla(),
+                palette.chrome_text.hsla(),
+            )
         };
-        let track_border = if self.disabled {
-            palette.disabled_border.hsla()
-        } else if self.checked {
-            palette.accent.hsla()
-        } else {
-            palette.chrome_border.hsla()
-        };
-        let shuttle_bg = if self.disabled {
-            palette.disabled_text.hsla()
-        } else if self.checked {
-            palette.accent_foreground.hsla()
-        } else {
-            palette.chrome_text.hsla()
-        };
-        let notch_bg = if self.checked && !self.disabled {
-            palette.accent.hsla()
-        } else {
-            palette.input_bg.hsla()
-        };
-        let label_fg = if self.disabled {
-            palette.disabled_text.hsla()
-        } else {
-            palette.chrome_text.hsla()
-        };
-        let travel = track_w - shuttle_w - inset * 2.0;
+        let inner_w = track_w - px(2.0);
+        let inner_h = track_h - px(2.0);
+        let travel = (inner_w - shuttle_w - inset * 2.0).max(px(0.0));
         let shuttle_start = inset + travel * pos;
+        let shuttle_top = ((inner_h - shuttle_h) * 0.5).max(px(0.0));
 
         let (hover_bg, hover_border) = match self.checked {
             true => (palette.accent_hover.hsla(), palette.accent_hover.hsla()),
@@ -246,6 +240,7 @@ impl RenderOnce for Switch {
             .child(
                 div()
                     .absolute()
+                    .top(shuttle_top)
                     .inset_s(shuttle_start, cx)
                     .w(shuttle_w)
                     .h(shuttle_h)
@@ -253,7 +248,12 @@ impl RenderOnce for Switch {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(div().w(notch_w).h(notch_h).bg(notch_bg)),
+                    .child(
+                        div()
+                            .w(chrono.typography.scale(px(2.0)))
+                            .h(chrono.typography.scale(px(6.0)))
+                            .bg(notch_bg),
+                    ),
             )
             .when(!self.disabled, |el| {
                 el.child(
@@ -275,7 +275,7 @@ impl RenderOnce for Switch {
             })
             .flex_row_dir(cx)
             .items_center()
-            .gap(gap_sm)
+            .gap(chrono.tokens.spacing.sm)
             .min_h(px(24.0))
             .when(!self.disabled, |el| el.cursor_pointer())
             .when(self.disabled, |el| el.cursor_default())

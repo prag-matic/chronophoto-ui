@@ -104,7 +104,12 @@ impl RenderOnce for RadioOptionItem {
         let click_handle = opt_handle.clone();
         let on_select = self.on_select;
         let key_select = on_select.clone();
-        let top_align = self.pip_size / 3.0;
+        let has_desc = self.description.is_some();
+        let top_align = if has_desc {
+            self.pip_size / 3.0
+        } else {
+            px(0.0)
+        };
         let item = div()
             .id(self.id)
             .group("radio-opt")
@@ -117,8 +122,9 @@ impl RenderOnce for RadioOptionItem {
             })
             .aria_position_in_set(self.position)
             .aria_size_of_set(self.set_size)
+            .min_h(px(24.0))
             .flex_row_dir(cx)
-            .items_start()
+            .when_else(has_desc, |el| el.items_start(), |el| el.items_center())
             .gap(self.gap_sm)
             .when(!self.disabled, |el| {
                 el.cursor_pointer()
