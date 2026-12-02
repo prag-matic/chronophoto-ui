@@ -149,6 +149,8 @@ impl RenderOnce for NumberInput {
         }
         .hsla();
         let hover_bg = palette.surface_hover.hsla();
+        let hover_fg = palette.accent.hsla();
+        let active_bg = palette.surface_selected.hsla();
 
         let (step_base, min_v, max_v) = (self.step, self.min, self.max);
         let state_btn = self.state.clone();
@@ -167,7 +169,9 @@ impl RenderOnce for NumberInput {
             .text_size(text_size)
             .text_color(btn_fg)
             .when(!self.disabled, |el| {
-                el.cursor_pointer().hover(move |s| s.bg(hover_bg))
+                el.cursor_pointer()
+                    .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
+                    .active(move |s| s.bg(active_bg))
             })
             .child("-");
         let inc_btn = div()
@@ -184,7 +188,9 @@ impl RenderOnce for NumberInput {
             .text_size(text_size)
             .text_color(btn_fg)
             .when(!self.disabled, |el| {
-                el.cursor_pointer().hover(move |s| s.bg(hover_bg))
+                el.cursor_pointer()
+                    .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
+                    .active(move |s| s.bg(active_bg))
             })
             .child("+");
 

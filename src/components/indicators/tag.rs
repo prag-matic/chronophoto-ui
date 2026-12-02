@@ -225,9 +225,18 @@ impl RenderOnce for Tag {
             .text_size(text_size)
             .font_weight(self.tone.font_weight())
             .when(!self.disabled, |el| {
-                el.cursor_pointer().when_some(on_click, |e, cb| {
-                    e.on_click(move |_, window, cx| cb(window, cx))
-                })
+                let (h_bg, h_br) = if self.selected {
+                    (palette.surface_selected.hsla(), palette.accent_hover.hsla())
+                } else {
+                    (palette.surface_hover.hsla(), palette.accent.hsla())
+                };
+                el.cursor_pointer()
+                    .when(on_click.is_some() || self.selected, |e| {
+                        e.hover(move |s| s.bg(h_bg).border_color(h_br))
+                    })
+                    .when_some(on_click, |e, cb| {
+                        e.on_click(move |_, window, cx| cb(window, cx))
+                    })
             })
             .when(self.disabled, |el| {
                 el.cursor_default()

@@ -203,29 +203,36 @@ impl<K: Clone + PartialEq + 'static> RenderOnce for Accordion<K> {
                 .text_size(header_size)
                 .text_color(if item.disabled {
                     palette.disabled_text.hsla()
+                } else if is_open {
+                    palette.chrome_text.hsla()
                 } else {
                     palette.chrome_muted.hsla()
                 });
             let trigger = apply_interactive_focus(trigger, &focus, tab_stop, item.disabled, window)
                 .when(!item.disabled, |el| {
-                    el.cursor_pointer().on_click(move |_, window, cx| {
-                        let mut next = current.clone();
-                        if next.contains(&key) {
-                            next.retain(|k| k != &key);
-                        } else {
-                            if mode == AccordionMode::Single {
-                                next.clear();
+                    el.cursor_pointer()
+                        .hover(move |s| {
+                            s.bg(palette.chrome_hover.hsla())
+                                .text_color(palette.chrome_text.hsla())
+                        })
+                        .on_click(move |_, window, cx| {
+                            let mut next = current.clone();
+                            if next.contains(&key) {
+                                next.retain(|k| k != &key);
+                            } else {
+                                if mode == AccordionMode::Single {
+                                    next.clear();
+                                }
+                                next.push(key.clone());
                             }
-                            next.push(key.clone());
-                        }
-                        state_cl.update(cx, |s, cx| {
-                            *s = next.clone();
-                            cx.notify();
-                        });
-                        if let Some(ref f) = cb {
-                            f(&next, window, cx);
-                        }
-                    })
+                            state_cl.update(cx, |s, cx| {
+                                *s = next.clone();
+                                cx.notify();
+                            });
+                            if let Some(ref f) = cb {
+                                f(&next, window, cx);
+                            }
+                        })
                 })
                 .child(
                     div()

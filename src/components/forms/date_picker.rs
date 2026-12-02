@@ -182,11 +182,14 @@ impl RenderOnce for DatePicker {
             (palette.surface_bg.hsla(), fg, border)
         };
 
-        let toggle_open = open_state.clone();
-        let key_open = open_state.clone();
-        let pop_esc = open_state.clone();
-        let out_open = open_state.clone();
-
+        let hover_bg = palette.surface_hover.hsla();
+        let hover_border = [palette.accent, palette.danger][usize::from(self.invalid)].hsla();
+        let (toggle_open, key_open, pop_esc, out_open) = (
+            open_state.clone(),
+            open_state.clone(),
+            open_state.clone(),
+            open_state.clone(),
+        );
         let trigger = div()
             .id(self.id.clone())
             .role(Role::Button)
@@ -209,9 +212,8 @@ impl RenderOnce for DatePicker {
             .text_size(text_size)
             .when(!self.disabled, |el| {
                 el.cursor_pointer()
-                    .on_click(move |_, _, cx| {
-                        toggle_open.update(cx, |v, _| *v = !*v);
-                    })
+                    .hover(move |s| s.bg(hover_bg).border_color(hover_border))
+                    .on_click(move |_, _, cx| toggle_open.update(cx, |v, _| *v = !*v))
                     .on_key_down(move |ev, _, cx| {
                         if ev.keystroke.key == "escape" {
                             key_open.update(cx, |v, _| *v = false);

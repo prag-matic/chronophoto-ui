@@ -164,7 +164,6 @@ impl RenderOnce for TagGroup {
             let rem_id: ElementId = (self.id.clone(), format!("remove-{idx}")).into();
             let focus_handle = resolve_focus_handle(&roving_id, None, window, cx);
             let is_focused = !item.disabled && focus_handle.is_focused(window);
-
             let (bg, fg, border) = if item.disabled {
                 (
                     palette.disabled_bg.hsla(),
@@ -185,26 +184,24 @@ impl RenderOnce for TagGroup {
                 )
             };
 
-            let a11y_label = item
-                .accessibility_label
-                .unwrap_or_else(|| item.label.clone());
             let rem_label: SharedString = format!("Remove {}", item.label).into();
             let on_sel = self.on_select.clone();
             let on_rem_click = self.on_remove.clone();
             let on_rem_key = self.on_remove.clone();
             let restore_click = restore_state.clone();
             let restore_key = restore_state.clone();
-
             let next_after_remove = next_focus_after_remove(total, idx);
 
             let chip = div()
                 .id(tag_id)
                 .role(Role::Button)
-                .aria_label(a11y_label)
+                .aria_label(
+                    item.accessibility_label
+                        .unwrap_or_else(|| item.label.clone()),
+                )
                 .aria_selected(item.selected)
                 .relative()
                 .h(height)
-                .min_h(height)
                 .ps(h_pad, cx)
                 .when(!item.removable, |el| el.pe(h_pad, cx))
                 .rounded(radius)
@@ -218,7 +215,15 @@ impl RenderOnce for TagGroup {
                 .font_family(mono.clone())
                 .text_size(text_size)
                 .font_weight(item.tone.font_weight())
-                .when(!item.disabled, |el| el.cursor_pointer())
+                .when(!item.disabled, |el| {
+                    let h_bg = [palette.surface_hover, palette.surface_selected]
+                        [usize::from(item.selected)]
+                    .hsla();
+                    let h_br =
+                        [palette.accent, palette.accent_hover][usize::from(item.selected)].hsla();
+                    el.cursor_pointer()
+                        .hover(move |s| s.bg(h_bg).border_color(h_br))
+                })
                 .when(item.dot, |el| {
                     el.child(div().size(dot_size).rounded_full().bg(fg).flex_shrink_0())
                 })
@@ -262,7 +267,6 @@ impl RenderOnce for TagGroup {
                 })
                 .a11y_disabled(item.disabled)
                 .test_support();
-
             let roving = RovingFocusItem::new(roving_id)
                 .track_focus(&focus_handle)
                 .disabled(item.disabled)

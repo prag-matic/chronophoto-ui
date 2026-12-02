@@ -250,13 +250,22 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
         let st_open = self.state.clone();
         let st_click = self.state.clone();
         let st_dismiss = self.state;
+        let hover_bg = palette.surface_hover.hsla();
+        let hover_border = if self.invalid {
+            palette.danger
+        } else {
+            palette.accent
+        }
+        .hsla();
         let trigger = trigger
             .id((id.clone(), "trigger"))
             .when(!self.disabled, |el| {
-                el.on_click(move |_, window, cx| {
-                    st_click.update(cx, |s, cx| s.set_open(!open, window, cx));
-                    cx.stop_propagation();
-                })
+                el.cursor_pointer()
+                    .hover(move |s| s.bg(hover_bg).border_color(hover_border))
+                    .on_click(move |_, window, cx| {
+                        st_click.update(cx, |s, cx| s.set_open(!open, window, cx));
+                        cx.stop_propagation();
+                    })
             })
             .when_some(self.aria_description, |el, d| el.aria_description(d))
             .a11y_disabled(self.disabled);
