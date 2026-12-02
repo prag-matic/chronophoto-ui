@@ -19,7 +19,6 @@ use chronophoto_ui::components::layout::{
     ResizablePane, ResizablePaneGroup, ResizableState, StatusBar, WindowTitleBar,
 };
 use chronophoto_ui::components::menus::CommandState;
-use chronophoto_ui::components::navigation::ScrollArea;
 use chronophoto_ui::motion::{DecayPulse, InterpolatedScalar, PanelMotion};
 use chronophoto_ui::platform::{apply_window_backdrop, initial_os_appearance, mica_availability};
 use chronophoto_ui::prelude::*;
@@ -57,7 +56,9 @@ pub(crate) struct GalleryApp {
     pub(crate) compact_input_state: Entity<InputState>,
     pub(crate) sidebar_res_state: Entity<ResizableState>,
     pub(crate) command_state: Entity<CommandState>,
+    pub(crate) all_list_state: ListState,
     pub(crate) spec: GallerySpecimenState,
+    pub(crate) focus_handle: FocusHandle,
 }
 
 impl GalleryApp {
@@ -69,8 +70,11 @@ impl GalleryApp {
             cx.new(|cx| InputState::new(window, cx).placeholder("https://example.invalid/roll"));
         let sidebar_res_state = cx.new(|_| ResizableState::default());
         let command_state = cx.new(|cx| CommandState::new(window, cx));
+        let all_list_state = ListState::new(sections::all().len(), ListAlignment::Top, px(120.0));
         let spec = GallerySpecimenState::new(window, cx);
         spec.observe(cx);
+        let focus_handle = cx.focus_handle();
+        focus_handle.focus(window, cx);
 
         let mut app = Self {
             config,
@@ -96,7 +100,9 @@ impl GalleryApp {
             compact_input_state,
             sidebar_res_state,
             command_state,
+            all_list_state,
             spec,
+            focus_handle,
         };
         app.apply_theme_to_window(window, cx);
         app
@@ -112,6 +118,7 @@ impl GalleryApp {
         self.backdrop_error = apply_window_backdrop(window, palette.backdrop, palette.tone)
             .err()
             .map(|e| SharedString::from(e.to_string()));
+        self.all_list_state.remeasure();
         window.refresh();
     }
 
@@ -167,25 +174,6 @@ impl GalleryApp {
         self.trigger_pulse(cx);
         self.record_action("Toggled sidebar preset", cx);
     }
-
-    fn render_specimen_canvas(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = cx.chrono().palette;
-        let active_id = self.active_section_id;
-
-        ScrollArea::new("specimen-scroll")
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .bg(palette.surface_bg.hsla())
-            .child(
-                div().p_4().flex().flex_col().gap_4().children(
-                    sections::all()
-                        .iter()
-                        .filter(|sec| active_id.is_none_or(|id| sec.meta().id == id))
-                        .map(|sec| sec.render(self, cx)),
-                ),
-            )
-    }
 }
 
 impl Render for GalleryApp {
@@ -197,6 +185,7 @@ impl Render for GalleryApp {
 
         div()
             .id("gallery-root")
+            .track_focus(&self.focus_handle)
             .size_full()
             .relative()
             .flex()
@@ -260,9 +249,7 @@ impl Render for GalleryApp {
                     .end("Ctrl+K Palette"),
             )
             .when(self.modal_open, |el| el.child(self.render_modal(cx)))
-            .when(self.palette_open, |el| {
-                el.child(self.render_command_palette(cx))
-            })
+            .child(self.render_command_palette(cx))
     }
 }
 
