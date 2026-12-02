@@ -1,8 +1,12 @@
 //! Text input wrappers, form field containers, and core form controls.
 
+pub mod calendar;
+pub mod calendar_date;
+pub mod calendar_header;
 pub mod checkbox;
 pub mod combobox;
 pub mod compact_input_row;
+pub mod date_picker;
 pub mod form_field;
 pub mod input_box;
 pub mod number_input;
@@ -12,13 +16,22 @@ pub mod select_option;
 pub mod slider;
 pub mod switch;
 pub mod textarea;
+pub mod time_field;
+pub mod time_value;
 
 #[cfg(all(test, feature = "test-support"))]
 mod picker_tests;
+#[cfg(all(test, feature = "test-support"))]
+mod temporal_tests;
+#[cfg(all(test, feature = "test-support"))]
+mod time_field_tests;
 
+pub use calendar::*;
+pub use calendar_date::*;
 pub use checkbox::*;
 pub use combobox::*;
 pub use compact_input_row::*;
+pub use date_picker::*;
 pub use form_field::*;
 pub use input_box::*;
 pub use number_input::*;
@@ -28,6 +41,8 @@ pub use select_option::*;
 pub use slider::*;
 pub use switch::*;
 pub use textarea::*;
+pub use time_field::*;
+pub use time_value::*;
 
 use gpui_kit::*;
 
