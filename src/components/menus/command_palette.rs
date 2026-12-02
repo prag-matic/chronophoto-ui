@@ -256,6 +256,7 @@ impl RenderOnce for CommandPalette {
             .test_support();
 
         if let Some(open) = self.modal_open {
+            let input_focus = self.state.focus_handle(cx);
             let plate = ModalPlate::new(self.modal_width)
                 .id((self.id.clone(), "plate"))
                 .border_color(palette.accent.hsla())
@@ -263,6 +264,7 @@ impl RenderOnce for CommandPalette {
                 .child(inner);
             return ModalBackdrop::new(self.id, plate)
                 .open(open)
+                .initial_focus(&input_focus)
                 .when_some(self.on_close, |m, cb| m.on_close(move |w, cx| cb(w, cx)))
                 .into_any_element();
         }

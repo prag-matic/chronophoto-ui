@@ -3,9 +3,9 @@
 
 use gpui_kit::base::{LayoutDirection, Root, test_support};
 use gpui_kit::{
-    AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, Modifiers,
-    MouseButton, ParentElement as _, Render, Role, Styled as _, TestAppContext, VisualTestContext,
-    Window, WindowAppearance, div, px,
+    AppContext as _, Context, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
+    IntoElement, Modifiers, MouseButton, ParentElement as _, Render, Role, Styled as _,
+    TestAppContext, VisualTestContext, Window, WindowAppearance, div, px,
 };
 
 use super::actions::{GridBoxedButton, GridCellButton};
@@ -277,5 +277,6 @@ fn menus_and_command_palette_render_and_layer(cx: &mut TestAppContext) {
         });
         window.draw(cx).clear(cx);
         assert!(test_support::find(window, &[], &"cmd-modal".into()).is_some());
+        assert!(view.read(cx).cmd_state.focus_handle(cx).is_focused(window));
     });
 }
