@@ -11,9 +11,11 @@ use gpui_kit::*;
 
 pub use gpui_kit::component::command::{CommandEntry, CommandGroup, CommandItem, CommandState};
 
+use crate::components::indicators::GridBadge;
+use crate::components::layout::GridSectionHeader;
 use crate::components::navigation::GridDropdownSurface;
-use crate::components::overlays::{ModalBackdrop, ModalPlate};
-use crate::components::shared::{CloseHandler, Kbd, resolve_mono_font};
+use crate::components::overlays::{GridModalFooter, ModalBackdrop, ModalPlate};
+use crate::components::shared::{BadgeTone, CloseHandler, GridTone, Kbd, resolve_mono_font};
 use crate::theme::ChronoAppExt;
 
 type ConfirmHandler = Rc<dyn Fn(IndexPath, &mut Window, &mut App)>;
@@ -41,6 +43,7 @@ pub struct CommandPalette {
     style: StyleRefinement,
     state: Entity<CommandState>,
     entries: Vec<CommandEntry>,
+    title: SharedString,
     placeholder: SharedString,
     empty_label: SharedString,
     highlight_matches: bool,
@@ -58,6 +61,7 @@ impl CommandPalette {
             style: StyleRefinement::default(),
             state: state.clone(),
             entries: Vec::new(),
+            title: "COMMAND PALETTE".into(),
             placeholder: "Type a command...".into(),
             empty_label: "No matching commands".into(),
             highlight_matches: true,
@@ -77,6 +81,12 @@ impl CommandPalette {
     /// Overrides the element ID.
     pub fn id(mut self, id: impl Into<ElementId>) -> Self {
         self.id = id.into();
+        self
+    }
+
+    /// Overrides the header plate title (defaults to `"COMMAND PALETTE"`).
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+        self.title = title.into();
         self
     }
 
@@ -143,41 +153,83 @@ impl RenderOnce for CommandPalette {
         let chrono = cx.chrono();
         let palette = chrono.palette;
         let mono = resolve_mono_font(cx);
-        let micro = chrono
-            .typography
-            .scale_token(chrono.tokens.typography.micro);
+        let body = chrono.typography.scale_token(chrono.tokens.typography.body);
+        let list_max_h = chrono.typography.scale(px(320.0));
+        let title = self.title;
         let empty_text = self.empty_label;
 
         let mut cmd = Command::new(&self.state)
             .bordered(false)
             .highlight_matches(self.highlight_matches)
             .placeholder(self.placeholder)
-            .footer(|_, _, _| {
-                div()
-                    .w_full()
-                    .flex()
-                    .items_center()
-                    .justify_end()
-                    .gap_2()
-                    .when_some(Keystroke::parse("escape").ok(), |el, k| {
-                        el.child(Kbd::new(k))
-                    })
-                    .when_some(Keystroke::parse("enter").ok(), |el, k| {
-                        el.child(Kbd::new(k))
-                    })
+            .header(move |state, _, _| {
+                let matched = state.matched_count();
+                let count_label = if matched == 1 {
+                    "1 MATCH".to_string()
+                } else {
+                    format!("{matched} MATCHES")
+                };
+                let tone = if matched == 0 {
+                    BadgeTone::Muted
+                } else {
+                    BadgeTone::Accent
+                };
+                GridSectionHeader::new(title.clone())
+                    .tone(GridTone::Surface)
+                    .trailing_badge(GridBadge::new(count_label).tone(tone))
+                    .into_any_element()
+            })
+            .footer(|_, _, cx| {
+                let c = cx.chrono();
+                let fg = c.palette.chrome_muted.hsla();
+                let micro = c.typography.scale_token(c.tokens.typography.micro);
+                let gap_md = c.tokens.spacing.md;
+                GridModalFooter::new()
+                    .tone(GridTone::Chrome)
+                    .bg(c.palette.surface_header_bg.hsla())
+                    .px(gap_md)
+                    .justify_between()
+                    .font_family(resolve_mono_font(cx))
+                    .text_size(micro)
+                    .text_color(fg)
+                    .child(footer_hint(&["up", "down"], "NAVIGATE"))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(gap_md)
+                            .child(footer_hint(&["enter"], "RUN"))
+                            .child(footer_hint(&["escape"], "CLOSE")),
+                    )
                     .into_any_element()
             })
             .empty(move |_, _, cx| {
                 let c = cx.chrono();
+                let empty_mono = resolve_mono_font(cx);
+                let empty_body = c.typography.scale_token(c.tokens.typography.body);
+                let empty_micro = c.typography.scale_token(c.tokens.typography.micro);
                 div()
-                    .p(c.tokens.spacing.lg)
+                    .px(c.tokens.spacing.lg)
+                    .py(c.tokens.spacing.xl)
                     .flex()
+                    .flex_col()
                     .items_center()
                     .justify_center()
-                    .font_family(resolve_mono_font(cx))
-                    .text_size(c.typography.scale_token(c.tokens.typography.micro))
-                    .text_color(c.palette.chrome_muted.hsla())
-                    .child(empty_text.clone())
+                    .gap(c.tokens.spacing.xs)
+                    .font_family(empty_mono)
+                    .child(
+                        div()
+                            .text_size(empty_body)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c.palette.chrome_text.hsla())
+                            .child(empty_text.clone()),
+                    )
+                    .child(
+                        div()
+                            .text_size(empty_micro)
+                            .text_color(c.palette.chrome_muted.hsla())
+                            .child("Try another keyword or Esc to close"),
+                    )
                     .into_any_element()
             });
 
@@ -197,15 +249,16 @@ impl RenderOnce for CommandPalette {
             .w_full()
             .overflow_hidden()
             .font_family(mono)
-            .text_size(micro)
+            .text_size(body)
             .bg(palette.popover_bg.hsla())
-            .child(cmd.max_h(px(320.0)))
+            .child(cmd.max_h(list_max_h))
             .refine_style(&self.style)
             .test_support();
 
         if let Some(open) = self.modal_open {
             let plate = ModalPlate::new(self.modal_width)
                 .id((self.id.clone(), "plate"))
+                .border_color(palette.accent.hsla())
                 .p_0()
                 .child(inner);
             return ModalBackdrop::new(self.id, plate)
@@ -220,4 +273,14 @@ impl RenderOnce for CommandPalette {
             .child(inner)
             .into_any_element()
     }
+}
+
+fn footer_hint(keys: &[&'static str], label: &str) -> impl IntoElement {
+    let mut row = div().flex().items_center().gap_1();
+    for key in keys {
+        if let Ok(ks) = Keystroke::parse(key) {
+            row = row.child(Kbd::new(ks));
+        }
+    }
+    row.child(label.to_string())
 }
