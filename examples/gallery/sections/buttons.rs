@@ -1,6 +1,9 @@
 //! Grid cell button and boxed button matrix specimen section.
 
-use chronophoto_ui::components::actions::{GridBoxedButton, GridCellButton};
+use chronophoto_ui::components::actions::{
+    GridBoxedButton, GridCellButton, Link, SegmentItem, SegmentedControl, SegmentedSelectionMode,
+    ToggleButton,
+};
 use chronophoto_ui::components::indicators::GridBadge;
 use chronophoto_ui::components::layout::GridSectionHeader;
 use chronophoto_ui::prelude::*;
@@ -21,7 +24,7 @@ impl SpecimenSection for ButtonsSpecimen {
         }
     }
 
-    fn render(&self, _app: &GalleryApp, cx: &mut Context<GalleryApp>) -> AnyElement {
+    fn render(&self, app: &GalleryApp, cx: &mut Context<GalleryApp>) -> AnyElement {
         let palette = cx.chrono().palette;
         let micro = cx.chrono().typography.scale(TYPE_MICRO);
         let tones = [
@@ -38,6 +41,9 @@ impl SpecimenSection for ButtonsSpecimen {
             ("BOTH", CellBorder::Both),
         ];
 
+        let e1 = cx.entity();
+        let e2 = e1.clone();
+        let e3 = e1.clone();
         let header_row = div()
             .h(px(26.0))
             .w_full()
@@ -166,6 +172,54 @@ impl SpecimenSection for ButtonsSpecimen {
                     .items_center()
                     .gap_2()
                     .children(boxed),
+            )
+            .child(
+                div()
+                    .px_3()
+                    .pb_3()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_3()
+                    .child(
+                        ToggleButton::new("gal-toggle")
+                            .icon(IconName::LayoutGrid)
+                            .label("Grid Overlay")
+                            .pressed(app.spec.toggle_pressed)
+                            .on_change(move |next, _, _, cx| {
+                                e1.update(cx, |app, cx| {
+                                    app.spec.toggle_pressed = next;
+                                    app.record_action("Toggled Grid Overlay", cx);
+                                });
+                            }),
+                    )
+                    .child(
+                        SegmentedControl::new("gal-seg")
+                            .selection_mode(SegmentedSelectionMode::Single)
+                            .items([
+                                SegmentItem::new("grid", "Grid"),
+                                SegmentItem::new("list", "List"),
+                                SegmentItem::new("strip", "Strip"),
+                            ])
+                            .selected_index(Some(app.spec.segmented_idx))
+                            .on_select(move |idx, _, cx| {
+                                e2.update(cx, |app, cx| {
+                                    app.spec.segmented_idx = idx;
+                                    app.record_action(format!("Selected segment {idx}"), cx);
+                                });
+                            }),
+                    )
+                    .child(
+                        Link::new("gal-link")
+                            .label("Release notes")
+                            .href("https://example.com/notes")
+                            .external(true)
+                            .on_activate(move |_, _, cx| {
+                                e3.update(cx, |app, cx| {
+                                    app.record_action("Activated Link", cx);
+                                });
+                            }),
+                    ),
             )
             .into_any_element()
     }

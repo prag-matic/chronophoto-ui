@@ -3,10 +3,10 @@
 use chronophoto_ui::components::actions::GridBoxedButton;
 use chronophoto_ui::components::indicators::GridBadge;
 use chronophoto_ui::components::layout::{
-    Divider, DividerStyle, EmptyState, GridSectionHeader, Toolbar, ToolbarGroup,
+    Card, Divider, DividerStyle, EmptyState, GridSectionHeader, GroupBox, Toolbar, ToolbarGroup,
 };
 use chronophoto_ui::components::navigation::{
-    Accordion, AccordionItem, AccordionMode, Collapsible,
+    Accordion, AccordionItem, AccordionMode, Breadcrumb, BreadcrumbItem, Collapsible,
 };
 use chronophoto_ui::prelude::*;
 use gpui_kit::{Context, div};
@@ -32,6 +32,8 @@ impl SpecimenSection for LayoutNavSpecimen {
         let mode = app.specimen_state;
         let disabled = mode == SpecimenStateMode::Disabled;
         let entity_acc = cx.entity().clone();
+        let entity_bc = entity_acc.clone();
+        let entity_card = entity_acc.clone();
 
         let body: AnyElement = if mode == SpecimenStateMode::Empty {
             EmptyState::new("layout-empty", "NO PANELS CONFIGURED")
@@ -96,6 +98,7 @@ impl SpecimenSection for LayoutNavSpecimen {
                             let keys = keys.to_vec();
                             entity_acc.update(cx, |app, cx| {
                                 app.spec.acc_expanded = keys;
+                                app.all_list_state.remeasure();
                                 cx.notify();
                             });
                         }),
@@ -116,9 +119,53 @@ impl SpecimenSection for LayoutNavSpecimen {
                                     .disabled(disabled)
                                     .on_click(cx.listener(|app, _, _, cx| {
                                         app.spec.collapsible_open = !app.spec.collapsible_open;
+                                        app.all_list_state.remeasure();
                                         cx.notify();
                                     })),
                             ),
+                        )
+                        .child(
+                            Breadcrumb::new("gal-breadcrumb")
+                                .max_items(3)
+                                .items([
+                                    BreadcrumbItem::new("Archive"),
+                                    BreadcrumbItem::new("2026"),
+                                    BreadcrumbItem::new("December"),
+                                    BreadcrumbItem::new("Roll 042"),
+                                ])
+                                .on_select(move |idx, _, cx| {
+                                    entity_bc.update(cx, |app, cx| {
+                                        app.record_action(format!("Breadcrumb segment {idx}"), cx);
+                                    });
+                                }),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .gap_3()
+                                .child(
+                                    Card::new("gal-card")
+                                        .w(px(220.0))
+                                        .title("Roll 042")
+                                        .subtitle("PORTRA 400")
+                                        .selected(app.spec.card_selected)
+                                        .on_click(move |_, cx| {
+                                            entity_card.update(cx, |app, cx| {
+                                                app.spec.card_selected = !app.spec.card_selected;
+                                                app.record_action("Toggled Card selection", cx);
+                                            });
+                                        })
+                                        .child(div().child("36 frames · C-41"))
+                                        .footer(div().child("Click to toggle")),
+                                )
+                                .child(
+                                    GroupBox::new("gal-group-box")
+                                        .w(px(220.0))
+                                        .title("EXPORT")
+                                        .child(div().child("TIFF 16-bit · ProPhoto"))
+                                        .footer(div().child("Ready")),
+                                ),
                         )
                         .child(
                             Collapsible::new("spec-collapsible")

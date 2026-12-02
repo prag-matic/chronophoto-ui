@@ -162,30 +162,30 @@ impl RenderOnce for Breadcrumb {
         let mut emitted_any = false;
         let mut idx = 0;
         while idx < total {
-            if let Some(ref range) = collapse_range {
-                if idx == range.start {
-                    if emitted_any {
-                        row = row.child(render_sep(&self.separator, sep_icon, icon_size, &palette));
-                    }
-                    row = row.child(render_overflow(
-                        &self.id,
-                        &self.items,
-                        range.clone(),
-                        &ov_state,
-                        &self.on_select,
-                        height,
-                        h_pad,
-                        radius,
-                        text_size,
-                        &mono,
-                        &palette,
-                        window,
-                        cx,
-                    ));
-                    emitted_any = true;
-                    idx = range.end;
-                    continue;
+            if let Some(ref range) = collapse_range
+                && idx == range.start
+            {
+                if emitted_any {
+                    row = row.child(render_sep(&self.separator, sep_icon, icon_size, &palette));
                 }
+                row = row.child(render_overflow(
+                    &self.id,
+                    &self.items,
+                    range.clone(),
+                    &ov_state,
+                    &self.on_select,
+                    height,
+                    h_pad,
+                    radius,
+                    text_size,
+                    &mono,
+                    &palette,
+                    window,
+                    cx,
+                ));
+                emitted_any = true;
+                idx = range.end;
+                continue;
             }
 
             if emitted_any {

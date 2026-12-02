@@ -165,6 +165,7 @@ impl RenderOnce for GroupBox {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn render_card_header(
     title: Option<SharedString>,
     subtitle: Option<SharedString>,

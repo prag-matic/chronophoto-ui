@@ -65,13 +65,15 @@ pub(super) fn render_sep(
     }
 }
 
+pub(super) type BreadcrumbSelectFn = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn render_overflow(
     id: &ElementId,
     items: &[BreadcrumbItem],
     range: Range<usize>,
     ov_state: &Entity<bool>,
-    on_select: &Option<Rc<dyn Fn(usize, &mut Window, &mut App)>>,
+    on_select: &Option<BreadcrumbSelectFn>,
     height: Pixels,
     h_pad: Pixels,
     radius: Pixels,

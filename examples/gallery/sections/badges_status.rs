@@ -1,6 +1,8 @@
 //! Badges, status dots, progress tracks, and typography specimens.
 
-use chronophoto_ui::components::indicators::{GridBadge, GridProgressTrack, GridStatusDot};
+use chronophoto_ui::components::indicators::{
+    GridBadge, GridProgressTrack, GridStatusDot, Tag, TagGroup, TagItem,
+};
 use chronophoto_ui::components::layout::{GridKvRow, GridSectionHeader};
 use chronophoto_ui::prelude::*;
 use gpui_kit::Context;
@@ -20,8 +22,22 @@ impl SpecimenSection for BadgesStatusSpecimen {
         }
     }
 
-    fn render(&self, _app: &GalleryApp, cx: &mut Context<GalleryApp>) -> AnyElement {
+    fn render(&self, app: &GalleryApp, cx: &mut Context<GalleryApp>) -> AnyElement {
         let palette = cx.chrono().palette;
+        let entity_sel = cx.entity();
+        let entity_rem = entity_sel.clone();
+        let tag_items: Vec<TagItem> = app
+            .spec
+            .tags
+            .iter()
+            .map(|(lbl, sel)| {
+                TagItem::new(*lbl)
+                    .tone(BadgeTone::Accent)
+                    .selected(*sel)
+                    .removable(true)
+                    .dot(true)
+            })
+            .collect();
         let badge_tones = [
             ("NEUTRAL", BadgeTone::Neutral),
             ("MUTED", BadgeTone::Muted),
@@ -149,6 +165,45 @@ impl SpecimenSection for BadgesStatusSpecimen {
                         .text_size(cx.chrono().typography.scale(TYPE_BODY))
                         .text_color(palette.surface_text.hsla())
                         .child("1px construction-grid rules & tabular monospace")
+                })
+                .tone(GridTone::Surface)
+                .border_0()
+                .border_t_1()
+                .border_color(palette.surface_border.hsla()),
+            )
+            .child(
+                GridKvRow::new("TAGS & CHIPS", {
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            Tag::new("gal-solo-tag", "ISO 400")
+                                .tone(BadgeTone::Warning)
+                                .dot(true)
+                                .selected(true),
+                        )
+                        .child(
+                            TagGroup::new("gal-tag-group")
+                                .items(tag_items)
+                                .on_select(move |idx, _, cx| {
+                                    entity_sel.update(cx, |app, cx| {
+                                        if let Some(entry) = app.spec.tags.get_mut(idx) {
+                                            entry.1 = !entry.1;
+                                        }
+                                        cx.notify();
+                                    });
+                                })
+                                .on_remove(move |idx, _, cx| {
+                                    entity_rem.update(cx, |app, cx| {
+                                        if idx < app.spec.tags.len() {
+                                            app.spec.tags.remove(idx);
+                                        }
+                                        cx.notify();
+                                    });
+                                }),
+                        )
                 })
                 .tone(GridTone::Surface)
                 .border_0()

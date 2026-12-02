@@ -3,7 +3,10 @@
 use chronophoto_ui::components::data::{
     Column, TableDelegate, TableState, TreeItem, TreeState, VirtualListState,
 };
-use chronophoto_ui::components::forms::{ComboboxState, SelectState, SliderState, TextareaState};
+use chronophoto_ui::components::forms::{
+    CalendarDate, CalendarSelection, ComboboxState, SelectState, SliderState, TextareaState,
+    TimeValue,
+};
 use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 
@@ -76,6 +79,13 @@ pub(crate) struct GallerySpecimenState {
     pub(crate) vlist_state: Entity<VirtualListState>,
     pub(crate) table_state: Entity<TableState<GalleryTableDelegate>>,
     pub(crate) tree_state: Entity<TreeState>,
+    pub(crate) toggle_pressed: bool,
+    pub(crate) segmented_idx: usize,
+    pub(crate) tags: Vec<(&'static str, bool)>,
+    pub(crate) calendar_val: CalendarSelection,
+    pub(crate) date_picker_val: CalendarSelection,
+    pub(crate) time_val: TimeValue,
+    pub(crate) card_selected: bool,
 }
 
 impl GallerySpecimenState {
@@ -124,6 +134,13 @@ impl GallerySpecimenState {
             vlist_state,
             table_state,
             tree_state,
+            toggle_pressed: true,
+            segmented_idx: 0,
+            tags: vec![("RAW", true), ("35mm", false), ("Portra 400", false)],
+            calendar_val: CalendarSelection::Single(Some(CalendarDate::new(2026, 12, 2))),
+            date_picker_val: CalendarSelection::Single(Some(CalendarDate::new(2026, 12, 10))),
+            time_val: TimeValue::hms_ms(14, 30, 5, 120),
+            card_selected: true,
         }
     }
 

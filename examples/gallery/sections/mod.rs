@@ -12,6 +12,7 @@ mod layout_nav;
 mod motion_sashes;
 mod navigation_inputs;
 mod overlays_menus;
+mod temporal_forms;
 mod themes;
 
 use crate::specimen::SpecimenSection;
@@ -22,6 +23,8 @@ static BUTTONS: buttons::ButtonsSpecimen = buttons::ButtonsSpecimen;
 static BADGES_STATUS: badges_status::BadgesStatusSpecimen = badges_status::BadgesStatusSpecimen;
 static FORMS_CONTROLS: forms_controls::FormsControlsSpecimen =
     forms_controls::FormsControlsSpecimen;
+static TEMPORAL_FORMS: temporal_forms::TemporalFormsSpecimen =
+    temporal_forms::TemporalFormsSpecimen;
 static LAYOUT_NAV: layout_nav::LayoutNavSpecimen = layout_nav::LayoutNavSpecimen;
 static NAVIGATION_INPUTS: navigation_inputs::NavigationInputsSpecimen =
     navigation_inputs::NavigationInputsSpecimen;
@@ -36,6 +39,7 @@ const SECTIONS: &[&dyn SpecimenSection] = &[
     &BUTTONS,
     &BADGES_STATUS,
     &FORMS_CONTROLS,
+    &TEMPORAL_FORMS,
     &LAYOUT_NAV,
     &NAVIGATION_INPUTS,
     &OVERLAYS_MENUS,

@@ -179,6 +179,8 @@ pub(super) struct TimeEditState {
     pub(super) pending_focus: Option<TimeSegment>,
 }
 
+pub(super) type TimeChangeFn = Rc<dyn Fn(TimeValue, &mut Window, &mut App)>;
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn handle_segment_key(
     ev: &KeyDownEvent,
@@ -189,7 +191,7 @@ pub(super) fn handle_segment_key(
     next_seg: Option<TimeSegment>,
     rtl: bool,
     es_key: &Entity<TimeEditState>,
-    on_change: &Option<Rc<dyn Fn(TimeValue, &mut Window, &mut App)>>,
+    on_change: &Option<TimeChangeFn>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -247,11 +249,9 @@ pub(super) fn handle_segment_key(
                 st.pending_digits = if complete { 0 } else { digits };
                 (v.max(min_v), complete)
             });
-            if advance {
-                if let Some(t) = next_seg {
-                    es_key.update(cx, |st, _| st.pending_focus = Some(t));
-                    window.refresh();
-                }
+            if advance && let Some(t) = next_seg {
+                es_key.update(cx, |st, _| st.pending_focus = Some(t));
+                window.refresh();
             }
             if let Some(f) = on_change {
                 f(value.with_seg(seg, cycle, next_val), window, cx);
