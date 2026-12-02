@@ -252,8 +252,9 @@ impl RenderOnce for SegmentedControl {
                     el.border_s(px(1.0), cx).border_color(border_col)
                 })
                 .when(!item_disabled, |el| {
-                    el.cursor_pointer().when(!is_selected, |e| {
-                        e.hover(move |s| s.bg(hover_bg).text_color(hover_fg))
+                    el.cursor_pointer().hover(move |s| match is_selected {
+                        true => s.bg(sel_bg).text_color(sel_fg),
+                        false => s.bg(hover_bg).text_color(hover_fg),
                     })
                 })
                 .when(item_disabled, |el| {
