@@ -1,5 +1,7 @@
 //! Circular or square status indicator dot primitive with optional non-color text/tooltip cue.
 
+use std::time::Duration;
+
 use gpui_kit::base::{LogicalStyledExt as _, StyledExt as _, TestSupportExt as _};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -29,6 +31,7 @@ pub struct GridStatusDot {
     color: Hsla,
     size_px: f32,
     round: bool,
+    live: bool,
     label: Option<SharedString>,
     tooltip: Option<SharedString>,
 }
@@ -42,6 +45,7 @@ impl GridStatusDot {
             color,
             size_px: 8.0,
             round: false,
+            live: false,
             label: None,
             tooltip: None,
         }
@@ -62,6 +66,12 @@ impl GridStatusDot {
     /// Sets whether the dot is circular (`true`) or square (`false`).
     pub fn round(mut self, round: bool) -> Self {
         self.round = round;
+        self
+    }
+
+    /// Enables a subtle live telemetry pulse ring (suppressed under `cx.reduce_motion()`).
+    pub fn live(mut self, live: bool) -> Self {
+        self.live = live;
         self
     }
 
@@ -96,12 +106,37 @@ impl RenderOnce for GridStatusDot {
                 chrono.palette.chrome_text.hsla(),
             )
         };
+        let pulse_ring = (self.live && !cx.reduce_motion()).then(|| {
+            let pulse_id: ElementId = (
+                self.id.clone().unwrap_or_else(|| "status-dot".into()),
+                "live-pulse",
+            )
+                .into();
+            let col = self.color;
+            let round = self.round;
+            div()
+                .absolute()
+                .inset_0()
+                .border_1()
+                .when(round, |el| el.rounded(dot_size))
+                .with_animation(
+                    pulse_id,
+                    Animation::new(Duration::from_millis(1800)).repeat(),
+                    move |el, delta| {
+                        let expand = px(-3.0 * delta);
+                        let alpha = (1.0 - delta).powi(2) * 0.75;
+                        el.inset(expand).border_color(col.opacity(alpha))
+                    },
+                )
+        });
         let dot = div()
+            .relative()
             .w(dot_size)
             .h(dot_size)
             .flex_shrink_0()
             .bg(self.color)
-            .when(self.round, |el| el.rounded(dot_size * 0.5));
+            .when(self.round, |el| el.rounded(dot_size * 0.5))
+            .when_some(pulse_ring, |el, ring| el.child(ring));
 
         if self.label.is_none() && self.tooltip.is_none() {
             let styled = dot.refine_style(&self.style);

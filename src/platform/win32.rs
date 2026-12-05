@@ -31,7 +31,7 @@ const PERSONALIZE_SUBKEY_UTF16: [u16; PERSONALIZE_SUBKEY.len()] = {
 static DWM_REJECTED: AtomicBool = AtomicBool::new(false);
 static NEXT_LISTENER_ID: AtomicU64 = AtomicU64::new(0);
 
-fn win32_hwnd(window: &Window) -> Option<windows_sys::Win32::Foundation::HWND> {
+pub(super) fn win32_hwnd(window: &Window) -> Option<windows_sys::Win32::Foundation::HWND> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let handle = HasWindowHandle::window_handle(window).ok()?;
     match handle.as_raw() {

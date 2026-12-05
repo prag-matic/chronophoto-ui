@@ -3,7 +3,8 @@
 use std::time::Instant;
 
 use chronophoto_ui::components::actions::GridCellButton;
-use chronophoto_ui::components::indicators::{GridBadge, GridProgressTrack};
+use chronophoto_ui::components::feedback::Spinner;
+use chronophoto_ui::components::indicators::{GridBadge, GridProgressTrack, GridStatusDot};
 use chronophoto_ui::components::layout::GridSectionHeader;
 use chronophoto_ui::prelude::*;
 use gpui_kit::{Context, relative};
@@ -104,12 +105,32 @@ impl SpecimenSection for MotionSashesSpecimen {
                     )
                     .child(
                         div()
-                            .text_size(cx.chrono().typography.scale(TYPE_MICRO))
-                            .text_color(palette.surface_muted.hsla())
-                            .child(format!(
-                                "Pulse {:.2} · Scalar {:.2} · Detent flash {:.2}",
-                                pulse_val, scalar_val, detent_val
-                            )),
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .text_size(cx.chrono().typography.scale(TYPE_MICRO))
+                                    .text_color(palette.surface_muted.hsla())
+                                    .child(format!(
+                                        "Pulse {:.2} · Scalar {:.2} · Detent flash {:.2}",
+                                        pulse_val, scalar_val, detent_val
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_3()
+                                    .child(
+                                        GridStatusDot::new(palette.success.hsla())
+                                            .id("motion-live-dot")
+                                            .live(true)
+                                            .label("SHUTTER READY"),
+                                    )
+                                    .child(Spinner::new("motion-shutter-spin").sm()),
+                            ),
                     ),
             )
             .into_any_element()

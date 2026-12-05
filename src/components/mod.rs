@@ -39,6 +39,8 @@ mod hardening_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod layout_navigation_overlays_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
+mod media_elements_tests;
+#[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod nav_layout_p1_tests;
 #[cfg(all(test, feature = "test-support", feature = "components-core"))]
 mod overlays_menus_p1_tests;
@@ -290,7 +292,6 @@ mod gpui_tests {
             gpui_kit::base::Root::new(view.clone(), window, cx)
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));
-
         let (with_action, without_action) = *captured.lock().unwrap();
         let h = with_action.expect("with action").size.height;
         assert_eq!(h, px(32.0));

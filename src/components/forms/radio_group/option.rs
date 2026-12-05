@@ -8,7 +8,9 @@ use crate::components::forms::control_label_col;
 use crate::components::shared::{
     CloseHandler, FocusRing, RovingFocusGroup, apply_interactive_focus,
 };
+use crate::motion::{blend_hsla, chrono_spring, chrono_transition};
 use crate::palette::ThemePalette;
+use crate::theme::ChronoAppExt;
 
 #[derive(IntoElement)]
 pub(super) struct RadioOptionItem {
@@ -41,6 +43,10 @@ impl RenderOnce for RadioOptionItem {
             cx,
         );
         let is_focused = !self.disabled && opt_handle.is_focused(window);
+        let micro_ms = cx.chrono().tokens.motion.micro_ms;
+        let sel_target = if self.selected { 1.0 } else { 0.0 };
+        let sel_t = chrono_transition((self.id.clone(), "sel"), sel_target, micro_ms, window, cx);
+        let pip_scale = chrono_spring((self.id.clone(), "pip"), sel_target, micro_ms, window, cx);
         let p = &self.palette;
         let well_bg = if self.disabled {
             p.disabled_bg
@@ -49,13 +55,10 @@ impl RenderOnce for RadioOptionItem {
         }
         .hsla();
         let well_border = if self.disabled {
-            p.disabled_border
-        } else if self.selected {
-            p.accent
+            p.disabled_border.hsla()
         } else {
-            p.chrome_border
-        }
-        .hsla();
+            blend_hsla(p.chrome_border.hsla(), p.accent.hsla(), sel_t)
+        };
         let pip_bg = if self.disabled {
             p.disabled_text
         } else {
@@ -90,12 +93,14 @@ impl RenderOnce for RadioOptionItem {
             .flex()
             .items_center()
             .justify_center()
-            .when(self.selected, |el| {
-                el.child(div().w(self.pip_size).h(self.pip_size).bg(pip_bg))
+            .when(pip_scale > 0.01, |el| {
+                let sz = self.pip_size * pip_scale;
+                el.child(div().w(sz).h(sz).bg(pip_bg.opacity(pip_scale)))
             })
             .when(!self.disabled, |el| {
                 el.child(
                     FocusRing::outer_halo()
+                        .id((self.id.clone(), "focus"))
                         .focused(is_focused)
                         .focus_ring(self.focus_ring_enabled),
                 )

@@ -64,7 +64,11 @@ impl GalleryApp {
         let entity_down = cx.entity().clone();
         let entity_reset = cx.entity().clone();
 
+        let is_dragging = matches!(self.active_drag, Some(ActiveDrag::Drawer { .. }));
         SplitSash::new("drawer-sash", SashAxis::Horizontal)
+            .recessed(true)
+            .active(is_dragging)
+            .h(px(8.0))
             .detent_flash(detent_flash)
             .on_mouse_down(move |ev, _, cx| {
                 entity_down.update(cx, |app, cx| {
@@ -85,14 +89,10 @@ impl GalleryApp {
         height: f32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let palette = cx.chrono().palette;
         let entity = cx.entity().clone();
 
         div()
-            .h(px(height))
-            .w_full()
-            .flex_shrink_0()
-            .bg(palette.chrome_bg.hsla())
+            .size_full()
             .flex()
             .flex_col()
             .child(

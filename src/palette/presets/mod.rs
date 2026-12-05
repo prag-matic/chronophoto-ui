@@ -91,7 +91,7 @@ pub const BUILTIN_THEME_PRESETS: [ThemePreset; 10] = [
         name: "Mica (System)",
         description: "Follows Windows 11 Dark/Light Mica",
         badge: ThemeBadge::Auto,
-        swatches: [0x202020, 0xF3F3F3, 0xE58A35],
+        swatches: [0x202020, 0xF3F3F3, 0xFFFFFF],
         is_mica: true,
     },
     ThemePreset {
@@ -99,7 +99,7 @@ pub const BUILTIN_THEME_PRESETS: [ThemePreset; 10] = [
         name: MICA_DARK.name,
         description: MICA_DARK.description,
         badge: ThemeBadge::Dark,
-        swatches: [0x202020, 0x2C2C2C, 0xE58A35],
+        swatches: [0x202020, 0x2C2C2C, 0xFFFFFF],
         is_mica: true,
     },
     ThemePreset {
@@ -107,7 +107,7 @@ pub const BUILTIN_THEME_PRESETS: [ThemePreset; 10] = [
         name: MICA_LIGHT.name,
         description: MICA_LIGHT.description,
         badge: ThemeBadge::Light,
-        swatches: [0xEAEAEA, 0xF7F7F7, 0x8E3B03],
+        swatches: [0xEAEAEA, 0xF7F7F7, 0x000000],
         is_mica: true,
     },
 ];

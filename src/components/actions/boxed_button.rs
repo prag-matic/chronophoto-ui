@@ -9,6 +9,7 @@ use super::cell_button::GridCellButton;
 use crate::components::shared::{
     ControlSize, ControlSized, FocusRing, GridTone, resolve_focus_handle,
 };
+use crate::motion::{blend_hsla, use_detent_state};
 use crate::theme::ChronoAppExt;
 
 /// Standalone `1px`-bordered button component (`Sm 24px / Md 28px / Lg 34px`) with `-2px`
@@ -199,6 +200,14 @@ impl RenderOnce for GridBoxedButton {
         let focus_handle = resolve_focus_handle(&self.id, self.focus_handle.as_ref(), window, cx);
         let is_focused = !self.disabled && focus_handle.is_focused(window);
 
+        let detent_ms = cx.chrono().tokens.motion.detent_flash_ms;
+        let detent_flash = if self.disabled {
+            0.0
+        } else {
+            use_detent_state(&self.id, "detent", detent_ms, window, cx)
+                .read(cx)
+                .intensity(cx)
+        };
         let chrono = cx.chrono();
         let palette = &chrono.palette;
         let height = self.control_size.scaled_height(chrono);
@@ -206,14 +215,20 @@ impl RenderOnce for GridBoxedButton {
         let icon_size = self.control_size.icon_size();
         let radius = chrono.tokens.radii.control;
         let tone = self.inner.active_tone();
-
-        let border_col = if self.disabled {
+        let base_border = if self.disabled {
             palette.disabled_border.hsla()
         } else if self.selected && tone != GridTone::Primary {
             palette.accent.hsla()
         } else {
             tone.border_color(palette)
         };
+        let detent_col = if tone == GridTone::Primary {
+            palette.accent_foreground.hsla()
+        } else {
+            palette.accent.hsla()
+        };
+        let border_col = blend_hsla(base_border, detent_col, detent_flash);
+        let focus_id: ElementId = (self.id.clone(), "focus").into();
 
         let mut inner = self
             .inner
@@ -248,6 +263,7 @@ impl RenderOnce for GridBoxedButton {
             .when(!self.disabled, |el| {
                 el.child(
                     FocusRing::outer_halo()
+                        .id(focus_id)
                         .focused(is_focused)
                         .focus_ring(self.focus_ring_enabled)
                         .radius(radius),

@@ -6,11 +6,11 @@ use std::rc::Rc;
 use gpui_kit::base::{
     ResizablePanelGroup, ResizeHandleRenderer, ResizeHandleState, resizable_panel,
 };
-use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
 pub use gpui_kit::base::{ResizablePanelEvent, ResizableState};
 
+use super::split_sash::{SashAxis, SashHandleVisual, render_sash_handle};
 use crate::theme::ChronoAppExt;
 
 /// A single pane inside [`ResizablePaneGroup`].
@@ -109,6 +109,7 @@ pub struct ResizablePaneGroup {
     id: ElementId,
     state: Entity<ResizableState>,
     axis: Axis,
+    recessed: bool,
     panes: Vec<ResizablePane>,
     on_resize: Option<ResizeHandler>,
 }
@@ -120,9 +121,16 @@ impl ResizablePaneGroup {
             id: ("resizable-group", state.entity_id().as_u64()).into(),
             state: state.clone(),
             axis: Axis::Horizontal,
+            recessed: false,
             panes: Vec::new(),
             on_resize: None,
         }
+    }
+
+    /// Hides the resting `1px` hairline inside the resize handle (useful inside a [`super::PaneBay`] gutter).
+    pub fn recessed(mut self, recessed: bool) -> Self {
+        self.recessed = recessed;
+        self
     }
 
     /// Overrides the element ID.
@@ -153,43 +161,31 @@ impl ResizablePaneGroup {
     }
 }
 
-fn sash_handle_appearance() -> ResizeHandleRenderer {
-    Rc::new(|handle, _, cx| {
-        let chrono = cx.chrono();
-        let palette = chrono.palette;
-        let is_horiz = handle.axis() == Axis::Horizontal;
-        let active = !matches!(handle.state(), ResizeHandleState::Idle);
-        let pill_w = chrono.typography.scale(px(3.0));
-        let pill_len = chrono.typography.scale(px(28.0));
-        let pill_col = if matches!(handle.state(), ResizeHandleState::Dragging) {
-            palette.accent.hsla()
+fn sash_handle_appearance(recessed: bool) -> ResizeHandleRenderer {
+    Rc::new(move |handle, _, cx| {
+        let axis = if handle.axis() == Axis::Horizontal {
+            SashAxis::Vertical
         } else {
-            palette.chrome_muted.hsla()
+            SashAxis::Horizontal
         };
-
+        let state = handle.state();
         Some(
-            div()
-                .relative()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(
-                    div()
-                        .when(is_horiz, |el| el.w(px(1.0)).h_full())
-                        .when(!is_horiz, |el| el.h(px(1.0)).w_full())
-                        .bg(palette.chrome_border.hsla()),
-                )
-                .when(active, |el| {
-                    el.child(
-                        div()
-                            .absolute()
-                            .when(is_horiz, |e| e.w(pill_w).h(pill_len))
-                            .when(!is_horiz, |e| e.h(pill_w).w(pill_len))
-                            .bg(pill_col),
-                    )
-                })
-                .into_any_element(),
+            render_sash_handle(
+                SashHandleVisual {
+                    axis,
+                    recessed,
+                    hovered: !matches!(
+                        state,
+                        ResizeHandleState::Idle | ResizeHandleState::Dragging
+                    ),
+                    active: matches!(state, ResizeHandleState::Dragging),
+                    detent: false,
+                    focused: false,
+                    hover_group: None,
+                },
+                cx,
+            )
+            .into_any_element(),
         )
     })
 }
@@ -200,7 +196,7 @@ impl RenderOnce for ResizablePaneGroup {
         let mut group = ResizablePanelGroup::new(self.id)
             .with_state(&self.state)
             .axis(self.axis)
-            .with_handle_appearance(sash_handle_appearance());
+            .with_handle_appearance(sash_handle_appearance(self.recessed));
 
         if let Some(cb) = self.on_resize {
             group = group.on_resize(move |st, w, cx| cb(st, w, cx));

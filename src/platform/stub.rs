@@ -11,6 +11,10 @@ impl ListenerInner {
     pub(super) fn shutdown(self) {}
 }
 
+pub(super) fn win32_hwnd(_window: &Window) -> Option<isize> {
+    None
+}
+
 pub(super) fn initial_os_appearance() -> WindowAppearance {
     parse_apps_use_light_theme(None)
 }

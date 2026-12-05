@@ -1,5 +1,6 @@
 //! Shared tone roles, sizing, layer priorities, focus primitives, tooltips, and theme helpers.
 
+pub mod dynamic_popup;
 pub mod focus;
 pub mod helpers;
 pub mod kbd;
@@ -16,6 +17,8 @@ mod shared_tests;
 #[cfg(test)]
 mod tones_tests;
 
+#[allow(unused_imports)]
+pub(crate) use dynamic_popup::DynamicPopup;
 pub use focus::FocusRing;
 pub use focus::FocusRingStyle;
 #[cfg(any(

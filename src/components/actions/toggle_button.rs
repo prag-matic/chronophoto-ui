@@ -13,6 +13,7 @@ use crate::components::shared::{
     ControlSize, ControlSized, FocusRing, GridTone, GridTooltipExt as _, resolve_focus_handle,
     resolve_mono_font,
 };
+use crate::motion::{blend_hsla, chrono_spring, chrono_transition};
 use crate::theme::ChronoAppExt;
 
 type ToggleChangeHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
@@ -194,14 +195,41 @@ impl RenderOnce for ToggleButton {
         let focus_handle = resolve_focus_handle(&self.id, self.focus_handle.as_ref(), window, cx);
         let is_focused = !self.disabled && focus_handle.is_focused(window);
 
+        let (micro_ms, state_ms) = {
+            let m = cx.chrono().tokens.motion;
+            (m.micro_ms, m.state_ms)
+        };
+        let target = if self.pressed { 1.0 } else { 0.0 };
+        let t_press = chrono_transition((self.id.clone(), "press"), target, micro_ms, window, cx);
+        let bar_w = chrono_spring((self.id.clone(), "bar"), target, state_ms, window, cx);
+
         let chrono = cx.chrono();
         let palette = &chrono.palette;
         let height = self.control_size.scaled_height(chrono);
         let h_pad = self.control_size.horizontal_padding(&chrono.tokens);
         let icon_size = chrono.typography.scale(self.control_size.icon_size());
         let radius = chrono.tokens.radii.control;
-        let (rest_bg, rest_fg, border_col, hover_bg, hover_fg, hover_border, active_bg) =
-            toggle_colors(palette, self.tone, self.pressed, self.disabled);
+        let accent_col = palette.accent.hsla();
+        let (_, _, _, hover_bg, hover_fg, hover_border, active_bg) =
+            super::toggle_colors(palette, self.tone, self.pressed, self.disabled);
+        let (rest_bg, rest_fg, border_col) = if self.disabled {
+            (
+                palette.disabled_bg.hsla(),
+                palette.disabled_text.hsla(),
+                palette.disabled_border.hsla(),
+            )
+        } else {
+            let (off_bg, off_fg, off_br, _, _, _, _) =
+                super::toggle_colors(palette, self.tone, false, false);
+            let (on_bg, on_fg, on_br, _, _, _, _) =
+                super::toggle_colors(palette, self.tone, true, false);
+            (
+                blend_hsla(off_bg, on_bg, t_press),
+                blend_hsla(off_fg, on_fg, t_press),
+                blend_hsla(off_br, on_br, t_press),
+            )
+        };
+        let focus_id: ElementId = (self.id.clone(), "focus").into();
         let toggle = Toggle::new(self.id.clone())
             .pressed(self.pressed)
             .disabled(self.disabled)
@@ -247,9 +275,21 @@ impl RenderOnce for ToggleButton {
 
         toggle
             .relative()
+            .when(!self.disabled && bar_w > 0.01, |el| {
+                el.child(
+                    div()
+                        .absolute()
+                        .bottom_0()
+                        .left_0()
+                        .h(px(2.0))
+                        .w(relative(bar_w))
+                        .bg(accent_col),
+                )
+            })
             .when(!self.disabled, |el| {
                 el.child(
                     FocusRing::outer_halo()
+                        .id(focus_id)
                         .focused(is_focused)
                         .focus_ring(self.focus_ring_enabled)
                         .radius(radius),
@@ -257,44 +297,4 @@ impl RenderOnce for ToggleButton {
             })
             .refine_style(&self.style)
     }
-}
-
-fn toggle_colors(
-    p: &crate::palette::ThemePalette,
-    tone: GridTone,
-    pressed: bool,
-    disabled: bool,
-) -> (Hsla, Hsla, Hsla, Hsla, Hsla, Hsla, Hsla) {
-    if disabled {
-        let (bg, fg, br) = (
-            p.disabled_bg.hsla(),
-            p.disabled_text.hsla(),
-            p.disabled_border.hsla(),
-        );
-        return (bg, fg, br, bg, fg, br, bg);
-    }
-    let prim = usize::from(tone == GridTone::Primary);
-    let act = [p.surface_selected, p.accent_active][prim].hsla();
-    if pressed {
-        let fg = [p.accent, p.accent_foreground][prim].hsla();
-        let h_bg = [p.surface_selected, p.accent_hover][prim].hsla();
-        return (
-            act,
-            fg,
-            p.accent.hsla(),
-            h_bg,
-            fg,
-            p.accent_hover.hsla(),
-            act,
-        );
-    }
-    (
-        tone.rest_bg(p),
-        tone.rest_fg(p),
-        tone.border_color(p),
-        tone.hover_bg(p),
-        tone.hover_fg(p),
-        p.accent.hsla(),
-        act,
-    )
 }

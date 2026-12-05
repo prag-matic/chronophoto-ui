@@ -8,9 +8,9 @@ use gpui_kit::{FontWeight, Pixels, px};
 
 use super::{
     DETENT_FLASH_MS, FOCUS_RING_OFFSET, FOCUS_RING_WIDTH, INDICATOR_BAR_WIDTH, MODAL_FOOTER_HEIGHT,
-    RADIUS_BADGE, RADIUS_CONTROL, RADIUS_MODAL, SECTION_HEADER_HEIGHT, SPACING_LG, SPACING_MD,
-    SPACING_SM, SPACING_XL, SPACING_XS, TYPE_BODY, TYPE_DISPLAY, TYPE_HEADER, TYPE_HEADING,
-    TYPE_MICRO, TYPE_ROW_PRIMARY,
+    MOTION_MICRO_MS, MOTION_OVERLAY_MS, MOTION_STATE_MS, RADIUS_BADGE, RADIUS_CONTROL,
+    RADIUS_MODAL, SECTION_HEADER_HEIGHT, SPACING_LG, SPACING_MD, SPACING_SM, SPACING_XL,
+    SPACING_XS, TYPE_BODY, TYPE_DISPLAY, TYPE_HEADER, TYPE_HEADING, TYPE_MICRO, TYPE_ROW_PRIMARY,
 };
 
 /// Spacing scale tokens in logical pixels.
@@ -125,6 +125,12 @@ impl Default for ChromeMetrics {
 pub struct MotionMetrics {
     /// Duration in milliseconds for magnetic split-sash detent flashes (`240ms` default).
     pub detent_flash_ms: f32,
+    /// Duration in milliseconds for immediate tactile micro-interactions (`100ms` default).
+    pub micro_ms: u64,
+    /// Duration in milliseconds for routine state transitions (`160ms` default).
+    pub state_ms: u64,
+    /// Duration in milliseconds for overlay and disclosure entrances (`180ms` default).
+    pub overlay_ms: u64,
 }
 
 impl Default for MotionMetrics {
@@ -204,6 +210,9 @@ impl DesignTokens {
         },
         motion: MotionMetrics {
             detent_flash_ms: DETENT_FLASH_MS,
+            micro_ms: MOTION_MICRO_MS,
+            state_ms: MOTION_STATE_MS,
+            overlay_ms: MOTION_OVERLAY_MS,
         },
     };
 

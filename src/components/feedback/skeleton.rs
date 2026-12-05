@@ -1,9 +1,10 @@
 //! `0px` [`Skeleton`] placeholders (`Text`, `Block`, `Row`) rendered as presentational
 //! (`Role::Unknown` / `None`) with zero animation frames under `cx.reduce_motion()`.
 
-use std::time::Instant;
+use std::time::Duration;
 
 use gpui_kit::base::{StyledExt as _, TestSupportExt as _};
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
 use crate::theme::ChronoAppExt;
@@ -74,26 +75,30 @@ impl Styled for Skeleton {
 }
 
 impl RenderOnce for Skeleton {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let reduce = cx.reduce_motion();
-        let opacity = if reduce {
-            1.0_f32
-        } else {
-            let start = *window
-                .use_keyed_state((self.id.clone(), "pulse"), cx, |_, _| Instant::now())
-                .read(cx);
-            window.request_animation_frame();
-            let t = (start.elapsed().as_secs_f32() * 2.2).sin() * 0.5 + 0.5;
-            0.6 + 0.4 * t
-        };
-
         let chrono = cx.chrono();
         let palette = chrono.palette;
 
         let bg = palette.surface_hover.hsla();
+        let sweep_col = palette.surface_selected.hsla().opacity(0.65);
         let border = palette.surface_border.hsla();
 
-        let mut root = div().id(self.id).w_full().opacity(opacity);
+        let make_sweep = |anim_id: ElementId| {
+            (!reduce).then(|| {
+                div()
+                    .h_full()
+                    .w(relative(0.35))
+                    .bg(sweep_col)
+                    .with_animation(
+                        anim_id,
+                        Animation::new(Duration::from_millis(1400)).repeat(),
+                        |el, delta| el.ml(relative(-0.35 + delta * 1.35)),
+                    )
+            })
+        };
+
+        let mut root = div().id(self.id.clone()).w_full();
 
         match self.variant {
             SkeletonVariant::Text => {
@@ -105,34 +110,45 @@ impl RenderOnce for Skeleton {
                     .gap(chrono.tokens.spacing.xs);
                 for ix in 0..self.lines {
                     let is_last = self.lines > 1 && ix + 1 == self.lines;
-                    let bar =
-                        div()
-                            .h(line_h)
-                            .bg(bg)
-                            .border_1()
-                            .border_color(border)
-                            .w(if is_last {
-                                relative(0.65)
-                            } else {
-                                relative(1.0)
-                            });
+                    let sweep = make_sweep((self.id.clone(), format!("sweep-{ix}")).into());
+                    let bar = div()
+                        .h(line_h)
+                        .bg(bg)
+                        .border_1()
+                        .border_color(border)
+                        .overflow_hidden()
+                        .flex()
+                        .w(if is_last {
+                            relative(0.65)
+                        } else {
+                            relative(1.0)
+                        })
+                        .when_some(sweep, |el, s| el.child(s));
                     col = col.child(bar);
                 }
                 root = root.child(col);
             }
             SkeletonVariant::Block => {
+                let sweep = make_sweep((self.id.clone(), "sweep-block").into());
                 root = root
                     .h(chrono.typography.scale(px(64.0)))
                     .bg(bg)
                     .border_1()
-                    .border_color(border);
+                    .border_color(border)
+                    .overflow_hidden()
+                    .flex()
+                    .when_some(sweep, |el, s| el.child(s));
             }
             SkeletonVariant::Row => {
+                let sweep = make_sweep((self.id.clone(), "sweep-row").into());
                 root = root
                     .h(chrono.typography.scale(px(28.0)))
                     .bg(bg)
                     .border_1()
-                    .border_color(border);
+                    .border_color(border)
+                    .overflow_hidden()
+                    .flex()
+                    .when_some(sweep, |el, s| el.child(s));
             }
         }
 

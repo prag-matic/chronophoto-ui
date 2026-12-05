@@ -6,6 +6,7 @@ use gpui_kit::{
     Pixels, RenderOnce, Styled, Window, div, px,
 };
 
+use crate::motion::chrono_transition;
 use crate::palette::ThemePalette;
 use crate::theme::ChronoAppExt;
 
@@ -39,6 +40,7 @@ pub enum FocusRingStyle {
 /// ```
 #[derive(IntoElement)]
 pub struct FocusRing {
+    id: Option<ElementId>,
     kind: FocusRingStyle,
     focused: Option<bool>,
     focus_handle: Option<FocusHandle>,
@@ -52,6 +54,7 @@ impl FocusRing {
     /// Creates a [`FocusRing`] with the given [`FocusRingStyle`].
     pub fn new(kind: FocusRingStyle) -> Self {
         Self {
+            id: None,
             kind,
             focused: None,
             focus_handle: None,
@@ -60,6 +63,12 @@ impl FocusRing {
             color: None,
             radius: None,
         }
+    }
+
+    /// Assigns an optional element ID to enable smooth focus lock-on animation.
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        self.id = Some(id.into());
+        self
     }
 
     /// Creates a Rail Focus ring (`3px` leading bar + `2px` top/bottom rails) for flush cells.
@@ -121,7 +130,21 @@ impl RenderOnce for FocusRing {
                 .as_ref()
                 .is_some_and(|handle| handle.is_focused(window))
         });
-        if !self.is_focus_ring_enabled() || !is_focused || !window.last_input_was_keyboard() {
+        let enabled = self.is_focus_ring_enabled();
+        let active = enabled && is_focused && window.last_input_was_keyboard();
+        let micro_ms = cx.chrono().tokens.motion.micro_ms;
+        let lock = if let Some(id) = self.id {
+            if enabled {
+                chrono_transition(id, if active { 1.0 } else { 0.0 }, micro_ms, window, cx)
+            } else {
+                0.0
+            }
+        } else if active {
+            1.0
+        } else {
+            0.0
+        };
+        if lock <= 0.01 {
             return Empty.into_any_element();
         }
 
@@ -133,7 +156,8 @@ impl RenderOnce for FocusRing {
         let radius = self.radius.unwrap_or(chrono.tokens.radii.control);
         let color = self
             .color
-            .unwrap_or_else(|| focus_ring_color(palette, self.on_accent_fill));
+            .unwrap_or_else(|| focus_ring_color(palette, self.on_accent_fill))
+            .opacity(lock);
 
         match self.kind {
             FocusRingStyle::Rail => div()

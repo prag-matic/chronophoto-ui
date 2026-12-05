@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
 use crate::components::shared::{FocusRing, resolve_focus_handle, resolve_mono_font};
+use crate::motion::{chrono_spring, chrono_transition};
 use crate::theme::ChronoAppExt;
 
 /// Callback invoked when a [`Checkbox`] changes its [`CheckboxState`].
@@ -186,6 +187,24 @@ impl RenderOnce for Checkbox {
         let is_focused = !self.disabled && focus_handle.is_focused(window);
         let aria_label = self.accessibility_label.or_else(|| self.label.clone());
 
+        let micro_ms = cx.chrono().tokens.motion.micro_ms;
+        let is_active = self.state != CheckboxState::Unchecked;
+        let active_target = if is_active { 1.0 } else { 0.0 };
+        let t_active = chrono_transition(
+            (self.id.clone(), "active"),
+            active_target,
+            micro_ms,
+            window,
+            cx,
+        );
+        let mark_scale = chrono_spring(
+            (self.id.clone(), "mark"),
+            active_target,
+            micro_ms,
+            window,
+            cx,
+        );
+
         let chrono = cx.chrono();
         let palette = chrono.palette;
         let body_size = chrono.typography.scale_token(chrono.tokens.typography.body);
@@ -196,34 +215,8 @@ impl RenderOnce for Checkbox {
         let icon_size = chrono.typography.scale(px(12.0));
         let bar_w = chrono.typography.scale(px(8.0));
         let bar_h = chrono.typography.scale(px(2.0));
-        let is_active = self.state != CheckboxState::Unchecked;
-        let (well_bg, well_border, mark_fg, label_fg) = if self.disabled {
-            (
-                palette.disabled_bg.hsla(),
-                palette.disabled_border.hsla(),
-                palette.disabled_text.hsla(),
-                palette.disabled_text.hsla(),
-            )
-        } else {
-            let bg = if is_active {
-                palette.accent
-            } else {
-                palette.input_bg
-            }
-            .hsla();
-            let br = if is_active {
-                palette.accent
-            } else {
-                palette.chrome_border
-            }
-            .hsla();
-            (
-                bg,
-                br,
-                palette.accent_foreground.hsla(),
-                palette.chrome_text.hsla(),
-            )
-        };
+        let (well_bg, well_border, mark_fg, label_fg) =
+            super::checkbox_colors(&palette, self.disabled, t_active);
 
         let (hover_bg, hover_border) = match is_active {
             true => (palette.accent_hover.hsla(), palette.accent_hover.hsla()),
@@ -248,16 +241,22 @@ impl RenderOnce for Checkbox {
             .when(self.state == CheckboxState::Checked, |el| {
                 el.child(
                     Icon::new(IconName::Check)
-                        .size(icon_size)
-                        .text_color(mark_fg),
+                        .size(icon_size * mark_scale.max(0.1))
+                        .text_color(mark_fg.opacity(mark_scale)),
                 )
             })
             .when(self.state == CheckboxState::Indeterminate, |el| {
-                el.child(div().w(bar_w).h(bar_h).bg(mark_fg))
+                el.child(
+                    div()
+                        .w(bar_w * mark_scale)
+                        .h(bar_h)
+                        .bg(mark_fg.opacity(mark_scale)),
+                )
             })
             .when(!self.disabled, |el| {
                 el.child(
                     FocusRing::outer_halo()
+                        .id((self.id.clone(), "focus"))
                         .focused(is_focused)
                         .focus_ring(self.focus_ring_enabled),
                 )

@@ -55,3 +55,9 @@ pub const FOCUS_RING_OFFSET: Pixels = px(0.0);
 
 /// Duration in milliseconds for magnetic split-sash detent flashes.
 pub const DETENT_FLASH_MS: f32 = 240.0;
+/// Duration in milliseconds for immediate tactile micro-interactions (focus lock, checkbox, detent).
+pub const MOTION_MICRO_MS: u64 = 100;
+/// Duration in milliseconds for routine state transitions (switch shuttle, segmented bar, nav rail).
+pub const MOTION_STATE_MS: u64 = 160;
+/// Duration in milliseconds for overlay and disclosure entrances (modal, alert, accordion).
+pub const MOTION_OVERLAY_MS: u64 = 180;

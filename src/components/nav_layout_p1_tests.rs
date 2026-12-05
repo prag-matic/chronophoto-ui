@@ -11,8 +11,9 @@ use gpui_kit::{
 };
 
 use super::layout::{
-    Divider, DividerStyle, EmptyState, ResizablePane, ResizablePaneGroup, ResizableState,
-    StatusBar, Toolbar, ToolbarGroup, WindowTitleBar,
+    BrandPlate, Divider, DividerStyle, EmptyState, PaneBay, PanePlate, PanePlateTone,
+    ResizablePane, ResizablePaneGroup, ResizableState, StatusBar, TitleBarPill, TitleBarPillTab,
+    TitleBarVariant, Toolbar, ToolbarGroup, WindowTitleBar,
 };
 use super::navigation::{
     Accordion, AccordionItem, AccordionMode, Collapsible, ScrollArea, ScrollbarMode, TabItem, Tabs,

@@ -80,7 +80,13 @@ token_setters!(
     (with_focus_ring_offset, focus_ring_offset, Pixels),
 );
 
-token_setters!(MotionMetrics, (with_detent_flash_ms, detent_flash_ms, f32),);
+token_setters!(
+    MotionMetrics,
+    (with_detent_flash_ms, detent_flash_ms, f32),
+    (with_micro_ms, micro_ms, u64),
+    (with_state_ms, state_ms, u64),
+    (with_overlay_ms, overlay_ms, u64),
+);
 
 token_setters!(
     DesignTokens,

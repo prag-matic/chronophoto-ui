@@ -6,6 +6,7 @@
 mod controls;
 mod drawer_modal;
 mod modal;
+mod palette;
 mod sections;
 mod sidebar;
 mod specimen;
@@ -14,22 +15,20 @@ mod state;
 
 use std::time::{Duration, Instant};
 
-use chronophoto_ui::assets::CompositeAssetSource;
 use chronophoto_ui::components::layout::{
-    ResizablePane, ResizablePaneGroup, ResizableState, StatusBar, WindowTitleBar,
+    PaneBay, PanePlate, PanePlateTone, ResizablePane, ResizablePaneGroup, ResizableState, StatusBar,
 };
 use chronophoto_ui::components::menus::CommandState;
 use chronophoto_ui::motion::{DecayPulse, InterpolatedScalar, PanelMotion};
 use chronophoto_ui::platform::{apply_window_backdrop, initial_os_appearance, mica_availability};
 use chronophoto_ui::prelude::*;
-use gpui_kit::base::Root;
 use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 
 use specimen_state::GallerySpecimenState;
 use state::{
-    ActiveDrag, DEFAULT_DRAWER_HEIGHT, DEFAULT_SIDEBAR_WIDTH, DiagnosticsTab, GALLERY_ASSETS,
-    GalleryConfig, HeaderMenu, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, SpecimenStateMode,
+    ActiveDrag, DEFAULT_DRAWER_HEIGHT, DEFAULT_SIDEBAR_WIDTH, DiagnosticsTab, GalleryConfig,
+    HeaderMenu, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, SpecimenStateMode,
 };
 
 pub(crate) struct GalleryApp {
@@ -210,9 +209,9 @@ impl Render for GalleryApp {
                     cx.stop_propagation();
                 }
             }))
-            .on_mouse_move(cx.listener(|app, ev: &MouseMoveEvent, _, cx| {
-                app.handle_sash_drag(ev, cx);
-            }))
+            .on_mouse_move(
+                cx.listener(|app, ev: &MouseMoveEvent, _, cx| app.handle_sash_drag(ev, cx)),
+            )
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|app, _, _, cx| {
@@ -223,21 +222,48 @@ impl Render for GalleryApp {
             )
             .child(self.render_controls_bar(cx))
             .child(
-                div().flex_1().min_h_0().w_full().child(
-                    ResizablePaneGroup::new(&self.sidebar_res_state)
-                        .id("gallery-panes")
-                        .pane(
-                            ResizablePane::new()
-                                .default_size(px(DEFAULT_SIDEBAR_WIDTH))
-                                .min_size(px(MIN_SIDEBAR_WIDTH))
-                                .max_size(px(MAX_SIDEBAR_WIDTH))
-                                .child(self.render_sidebar(cx)),
-                        )
-                        .pane(ResizablePane::new().child(self.render_specimen_canvas(cx))),
-                ),
+                PaneBay::new("gallery-bay")
+                    .axis(Axis::Vertical)
+                    .gutter(px(0.0))
+                    .top_inset(false)
+                    .child(
+                        div().flex_1().min_h_0().w_full().child(
+                            ResizablePaneGroup::new(&self.sidebar_res_state)
+                                .id("gallery-panes")
+                                .recessed(true)
+                                .pane(
+                                    ResizablePane::new()
+                                        .default_size(px(DEFAULT_SIDEBAR_WIDTH))
+                                        .min_size(px(MIN_SIDEBAR_WIDTH))
+                                        .max_size(px(MAX_SIDEBAR_WIDTH))
+                                        .child(
+                                            div().size_full().pe(px(4.0), cx).child(
+                                                PanePlate::new("gallery-sidebar-plate")
+                                                    .tone(PanePlateTone::ChromeElevated)
+                                                    .child(self.render_sidebar(cx)),
+                                            ),
+                                        ),
+                                )
+                                .pane(
+                                    ResizablePane::new().child(
+                                        div().size_full().ps(px(4.0), cx).child(
+                                            PanePlate::new("gallery-canvas-plate")
+                                                .tone(PanePlateTone::AdaptiveSurface)
+                                                .child(self.render_specimen_canvas(cx)),
+                                        ),
+                                    ),
+                                ),
+                        ),
+                    )
+                    .child(self.render_drawer_sash(drawer_height, detent_flash, cx))
+                    .child(
+                        PanePlate::new("gallery-drawer-plate")
+                            .tone(PanePlateTone::ChromeElevated)
+                            .h(px(drawer_height))
+                            .flex_shrink_0()
+                            .child(self.render_bottom_drawer(drawer_height, cx)),
+                    ),
             )
-            .child(self.render_drawer_sash(drawer_height, detent_flash, cx))
-            .child(self.render_bottom_drawer(drawer_height, cx))
             .child(
                 StatusBar::new("gallery-status")
                     .start(self.last_action.clone().unwrap_or_else(|| "READY".into()))
@@ -254,28 +280,5 @@ impl Render for GalleryApp {
 }
 
 fn main() {
-    gpui_kit::application()
-        .with_assets(CompositeAssetSource::new(GALLERY_ASSETS))
-        .run(|cx| {
-            chronophoto_ui::init(cx);
-            let initial_palette =
-                GalleryConfig::new(initial_os_appearance(), mica_availability().is_ok())
-                    .resolve_palette();
-            let window_options = WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                    None,
-                    size(px(1220.0), px(820.0)),
-                    cx,
-                ))),
-                window_background: initial_palette.backdrop.to_window_background(),
-                window_min_size: Some(size(px(900.0), px(600.0))),
-                ..WindowTitleBar::window_options()
-            };
-
-            gpui_kit::open_window(window_options, cx, |window, cx| {
-                let view = cx.new(|cx| GalleryApp::new(window, cx));
-                cx.new(|cx| Root::new(view, window, cx))
-            })
-            .expect("failed to open chronophoto-ui gallery window");
-        });
+    palette::run_gallery();
 }

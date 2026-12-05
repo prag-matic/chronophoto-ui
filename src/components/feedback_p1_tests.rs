@@ -206,5 +206,10 @@ fn spinner_and_skeleton_a11y_and_200_scaling(cx: &mut TestAppContext) {
                 .height,
             px(56.0)
         );
+
+        cx.set_reduce_motion(false);
+        window.draw(cx).clear(cx);
+        assert!(test_support::find(window, &[], &"spn-sm".into()).is_some());
+        assert!(test_support::find(window, &[], &"sk-text".into()).is_some());
     });
 }

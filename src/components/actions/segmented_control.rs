@@ -4,18 +4,18 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use gpui_kit::accesskit::Toggled;
 use gpui_kit::base::{Disableable, LogicalStyledExt as _, StyledExt as _};
 use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::segment_item::{SegmentItem, SegmentedSelectionMode, next_selection};
+use super::segment_item::{SegmentItem, SegmentedSelectionMode};
 use crate::a11y::A11yExt as _;
 use crate::components::shared::{
     ControlSize, ControlSized, FocusRing, GridTone, GridTooltipExt as _, RovingAxis,
-    RovingFocusGroup, RovingFocusItem, resolve_focus_handle, resolve_mono_font,
+    RovingFocusGroup, resolve_focus_handle, resolve_mono_font,
 };
+use crate::motion::{chrono_spring, chrono_transition};
 use crate::theme::ChronoAppExt;
 
 type SegmentedChangeHandler = Rc<dyn Fn(&[usize], &mut Window, &mut App)>;
@@ -27,11 +27,8 @@ type SegmentedSelectHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 /// # Examples
 ///
 /// ```
+/// use chronophoto_ui::components::actions::*;
 /// use chronophoto_ui::prelude::*;
-/// use chronophoto_ui::components::actions::{
-///     SegmentItem, SegmentedControl, SegmentedSelectionMode,
-/// };
-///
 /// let ctrl = SegmentedControl::new("view-mode")
 ///     .selection_mode(SegmentedSelectionMode::Single)
 ///     .items([SegmentItem::new("grid", "Grid"), SegmentItem::new("list", "List")])
@@ -171,23 +168,9 @@ impl RenderOnce for SegmentedControl {
         let gap = chrono.tokens.spacing.xs;
         let mono_font = resolve_mono_font(cx);
 
-        let (border_col, rest_bg, rest_fg) = if self.disabled {
-            (
-                palette.disabled_border.hsla(),
-                palette.disabled_bg.hsla(),
-                palette.disabled_text.hsla(),
-            )
-        } else {
-            (
-                self.tone.border_color(&palette),
-                self.tone.rest_bg(&palette),
-                self.tone.rest_fg(&palette),
-            )
-        };
-        let hover_bg = self.tone.hover_bg(&palette);
-        let hover_fg = self.tone.hover_fg(&palette);
-        let sel_bg = palette.surface_selected.hsla();
-        let sel_fg = palette.accent.hsla();
+        let (border_col, rest_bg, rest_fg, hover_bg, hover_fg, sel_bg, sel_fg) =
+            super::segment_colors(&palette, self.tone, self.disabled);
+        let (micro_ms, state_ms) = (chrono.tokens.motion.micro_ms, chrono.tokens.motion.state_ms);
 
         let active_index = self.selected.iter().next().copied();
         let mut group = RovingFocusGroup::new(self.id.clone())
@@ -211,17 +194,36 @@ impl RenderOnce for SegmentedControl {
             let roving_id: ElementId = (self.id.clone(), format!("roving-{idx}")).into();
             let focus_handle = resolve_focus_handle(&roving_id, None, window, cx);
             let is_focused = !item_disabled && focus_handle.is_focused(window);
-            let (item_bg, item_fg) = if item_disabled {
-                (palette.disabled_bg.hsla(), palette.disabled_text.hsla())
-            } else if is_selected {
-                (sel_bg, sel_fg)
-            } else {
-                (rest_bg, rest_fg)
-            };
-            let on_change = self.on_change.clone();
-            let on_select = self.on_select.clone();
-            let mode = self.selection_mode;
-            let current_selected = self.selected.clone();
+            let target = if is_selected { 1.0 } else { 0.0 };
+            let sel_t = chrono_transition(
+                (self.id.clone(), format!("sel-{idx}")),
+                target,
+                micro_ms,
+                window,
+                cx,
+            );
+            let bar_w = chrono_spring(
+                (self.id.clone(), format!("bar-{idx}")),
+                target,
+                state_ms,
+                window,
+                cx,
+            );
+            let (item_bg, item_fg) = super::segment_item_colors(
+                &palette,
+                item_disabled,
+                rest_bg,
+                rest_fg,
+                sel_bg,
+                sel_fg,
+                sel_t,
+            );
+            let (on_change, on_select, mode, current_selected) = (
+                self.on_change.clone(),
+                self.on_select.clone(),
+                self.selection_mode,
+                self.selected.clone(),
+            );
             let a11y_label = item
                 .accessibility_label
                 .unwrap_or_else(|| item.label.clone());
@@ -230,11 +232,7 @@ impl RenderOnce for SegmentedControl {
                 .id(seg_id)
                 .role(Role::Button)
                 .aria_label(a11y_label)
-                .aria_toggled(if is_selected {
-                    Toggled::True
-                } else {
-                    Toggled::False
-                })
+                .aria_toggled(super::toggled_attr(is_selected))
                 .relative()
                 .h_full()
                 .min_h(px(24.0))
@@ -268,29 +266,31 @@ impl RenderOnce for SegmentedControl {
                     el.child(Icon::default().path(path).size(icon_size).flex_shrink_0())
                 })
                 .child(div().min_w_0().truncate().child(item.label.clone()))
+                .when(!item_disabled && bar_w > 0.01, |el| {
+                    el.child(super::segment_active_bar(bar_w, sel_fg))
+                })
                 .when(!item_disabled, |el| {
-                    el.child(FocusRing::rail().focused(is_focused))
+                    el.child(
+                        FocusRing::rail()
+                            .id((self.id.clone(), format!("focus-{idx}")))
+                            .focused(is_focused),
+                    )
                 })
                 .a11y_disabled(item_disabled)
                 .test_support();
 
-            let seg = RovingFocusItem::new(roving_id)
-                .track_focus(&focus_handle)
-                .disabled(item_disabled)
-                .typeahead_label(item.label.clone())
-                .h_full()
-                .when(!item_disabled, |el| {
-                    el.on_click(move |_, window, cx| {
-                        if let Some(ref f) = on_select {
-                            f(idx, window, cx);
-                        }
-                        if let Some(ref f) = on_change {
-                            let list = next_selection(mode, &current_selected, idx);
-                            f(&list, window, cx);
-                        }
-                    })
-                })
-                .child(inner);
+            let seg = super::wrap_roving_segment(
+                roving_id,
+                &focus_handle,
+                item_disabled,
+                item.label.clone(),
+                inner,
+                mode,
+                current_selected,
+                idx,
+                on_select,
+                on_change,
+            );
 
             group = group.child(seg);
         }

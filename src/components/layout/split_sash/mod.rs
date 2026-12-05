@@ -2,6 +2,8 @@
 
 mod builders;
 
+pub(crate) use builders::{SashHandleVisual, render_sash_handle};
+
 use gpui_kit::accesskit;
 use gpui_kit::base::{
     FocusableExt, InteractiveElementExt, LayoutDirection, LogicalStyledExt as _, StyledExt as _,
@@ -10,7 +12,7 @@ use gpui_kit::base::{
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
-use crate::components::shared::{
+use super::super::shared::{
     CloseHandler, DoubleClickHandler, GridTooltipExt as _, LayerPriority, MouseDownHandler,
     SashStepHandler, apply_interactive_focus, apply_shadow_for_palette, is_keyboard_focused,
     resolve_focus_handle, resolve_mono_font,
@@ -49,6 +51,7 @@ pub struct SplitSash {
     pub(super) axis: SashAxis,
     pub(super) active: bool,
     pub(super) snapped: bool,
+    pub(super) recessed: bool,
     pub(super) detent_flash: f32,
     pub(super) readout: Option<SharedString>,
     pub(super) tooltip: Option<SharedString>,
@@ -107,22 +110,20 @@ impl RenderOnce for SplitSash {
         };
         let mono = resolve_mono_font(cx);
 
-        let hover_bg = palette.surface_hover.hsla();
         let is_detent = detent_flash > 0.05 || (self.active && self.snapped);
-        let rule_thickness = if self.active || detent_flash > 0.05 || is_focused {
-            2.0
-        } else {
-            1.0
-        };
-        let rule_color = if is_detent {
-            palette.info.hsla()
-        } else if self.active {
-            palette.accent.hsla()
-        } else if is_focused {
-            palette.focus_ring.hsla()
-        } else {
-            palette.chrome_border.hsla()
-        };
+        let group_name = format!("sash-{}", self.id);
+        let handle = builders::render_sash_handle(
+            builders::SashHandleVisual {
+                axis: self.axis,
+                recessed: self.recessed,
+                hovered: false,
+                active: self.active,
+                detent: is_detent,
+                focused: is_focused,
+                hover_group: Some(&group_name),
+            },
+            cx,
+        );
 
         let axis = self.axis;
         let orientation = match axis {
@@ -135,12 +136,12 @@ impl RenderOnce for SplitSash {
 
         let base = div()
             .id(self.id)
+            .group(group_name)
             .role(Role::Splitter)
             .aria_orientation(orientation)
             .flex_shrink_0()
             .flex()
             .relative()
-            .hover(move |s| s.bg(hover_bg))
             .when_some(self.tooltip, |el, tip| el.grid_tooltip(tip))
             .when_some(self.on_mouse_down, |el, handler| {
                 el.on_mouse_down(MouseButton::Left, move |ev, window, cx| {
@@ -183,18 +184,8 @@ impl RenderOnce for SplitSash {
         let base = apply_interactive_focus(base, &focus_handle, self.tab_stop, false, window);
 
         let positioned = match self.axis {
-            SashAxis::Vertical => base
-                .w(hit_size)
-                .h_full()
-                .justify_center()
-                .cursor_col_resize()
-                .child(div().w(px(rule_thickness)).h_full().bg(rule_color)),
-            SashAxis::Horizontal => base
-                .h(hit_size)
-                .w_full()
-                .items_center()
-                .cursor_row_resize()
-                .child(div().h(px(rule_thickness)).w_full().bg(rule_color)),
+            SashAxis::Vertical => base.w(hit_size).h_full().cursor_col_resize().child(handle),
+            SashAxis::Horizontal => base.h(hit_size).w_full().cursor_row_resize().child(handle),
         };
 
         let pill_border = if self.snapped {

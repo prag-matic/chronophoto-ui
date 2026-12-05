@@ -244,6 +244,9 @@ fn design_md_frontmatter_matches_rust_tokens_and_palette() {
                 insert_unique(&mut seen_motion, key, "motion");
                 let expected = match key {
                     "detent-flash-ms" => defaults.motion.detent_flash_ms,
+                    "micro-ms" => defaults.motion.micro_ms as f32,
+                    "state-ms" => defaults.motion.state_ms as f32,
+                    "overlay-ms" => defaults.motion.overlay_ms as f32,
                     other => panic!("unexpected motion key in DESIGN.md: {other}"),
                 };
                 assert_close(
@@ -271,5 +274,5 @@ fn design_md_frontmatter_matches_rust_tokens_and_palette() {
     assert_eq!(seen_radii.len(), 3, "expected 3 unique radius tokens");
     assert_eq!(seen_spacing.len(), 5, "expected 5 unique spacing tokens");
     assert_eq!(seen_chrome.len(), 5, "expected 5 unique chrome tokens");
-    assert_eq!(seen_motion.len(), 1, "expected 1 unique motion token");
+    assert_eq!(seen_motion.len(), 4, "expected 4 unique motion tokens");
 }

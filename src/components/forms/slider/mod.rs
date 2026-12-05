@@ -154,8 +154,21 @@ impl RenderOnce for Slider {
         }
         .hsla();
 
-        let start_frac = pct.start.clamp(0.0, 1.0);
-        let span_frac = (pct.end - pct.start).clamp(0.0, 1.0);
+        let start_frac = crate::motion::chrono_spring(
+            (id.clone(), "start-frac"),
+            pct.start.clamp(0.0, 1.0),
+            90,
+            window,
+            cx,
+        );
+        let end_frac = crate::motion::chrono_spring(
+            (id.clone(), "end-frac"),
+            pct.end.clamp(0.0, 1.0),
+            90,
+            window,
+            cx,
+        );
+        let span_frac = (end_frac - start_frac).clamp(0.0, 1.0);
         let state_for_keys = self.state.clone();
         let state_for_dbl = self.state.clone();
 
@@ -168,7 +181,7 @@ impl RenderOnce for Slider {
             .absolute()
             .top_0()
             .bottom_0()
-            .inset_s(relative(pct.end.clamp(0.0, 1.0)), cx)
+            .inset_s(relative(end_frac), cx)
             .when_else(
                 rtl,
                 |el| el.mr(needle_w * -0.5),

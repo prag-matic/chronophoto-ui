@@ -14,6 +14,7 @@ use crate::components::shared::{
     CellBorder, ClickHandler, FocusRing, GridTone, GridTooltipExt as _, RovingFocusGroup,
     apply_interactive_focus, resolve_focus_handle, resolve_mono_font,
 };
+use crate::motion::{blend_hsla, use_detent_state};
 use crate::theme::ChronoAppExt;
 
 /// Full-height rectangular table-cell button with `1px` logical dividers, Rail Focus,
@@ -126,7 +127,6 @@ impl RenderOnce for GridCellButton {
                 chrono.typography.scale(base_icon),
             )
         };
-        let border_col = self.tone.border_color(&palette);
         let (rest_bg, rest_fg) = if self.disabled {
             (palette.disabled_bg.hsla(), palette.disabled_text.hsla())
         } else {
@@ -148,6 +148,25 @@ impl RenderOnce for GridCellButton {
             .unwrap_or([tokens.spacing.md, tokens.spacing.sm][usize::from(self.compact)]);
         let mono = resolve_mono_font(cx);
 
+        let detent_state = use_detent_state(
+            &self.id,
+            "detent",
+            tokens.motion.detent_flash_ms,
+            window,
+            cx,
+        );
+        let detent_flash = if self.disabled {
+            0.0
+        } else {
+            detent_state.read(cx).intensity(cx)
+        };
+        let detent_col = if self.tone == GridTone::Primary {
+            palette.accent_foreground.hsla()
+        } else {
+            palette.accent.hsla()
+        };
+        let border_col = blend_hsla(self.tone.border_color(&palette), detent_col, detent_flash);
+        let focus_id: ElementId = (self.id.clone(), "focus").into();
         let mut root = div()
             .id(self.id)
             .role(Role::Button)
@@ -169,12 +188,20 @@ impl RenderOnce for GridCellButton {
         } else {
             palette.surface_selected.hsla()
         };
+        let click_handler = (!self.disabled).then_some(self.on_click).flatten();
         let root = root
             .bg(rest_bg)
             .when(!self.disabled, |el| {
+                let detent_click = detent_state.clone();
                 el.hover(move |s| s.bg(hover_bg).text_color(hover_fg))
                     .active(move |s| s.bg(active_bg))
                     .cursor_pointer()
+                    .on_click(move |ev, window, cx| {
+                        detent_click.update(cx, |st, cx| st.trigger(&detent_click, window, cx));
+                        if let Some(ref handler) = click_handler {
+                            handler(ev, window, cx);
+                        }
+                    })
             })
             .when(self.disabled, |el| {
                 el.cursor_default()
@@ -189,19 +216,27 @@ impl RenderOnce for GridCellButton {
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rest_fg)
             .when_some(self.tooltip, |el, tip| el.grid_tooltip(tip))
-            .when_some(
-                (!self.disabled).then_some(self.on_click).flatten(),
-                |el, handler| el.on_click(move |ev, window, cx| handler(ev, window, cx)),
-            )
             .when_some(self.icon_path, |el, path| {
                 el.child(Icon::default().path(path).size(icon_size).flex_shrink_0())
             })
             .when_some(self.label, |el, text| {
                 el.child(div().min_w_0().truncate().child(text))
             })
+            .when(detent_flash > 0.01, |el| {
+                el.child(
+                    div()
+                        .absolute()
+                        .bottom_0()
+                        .left_0()
+                        .right_0()
+                        .h(px(2.0))
+                        .bg(detent_col.opacity(detent_flash)),
+                )
+            })
             .when(!self.suppress_focus_ring && !self.disabled, |el| {
                 el.child(
                     FocusRing::rail()
+                        .id(focus_id)
                         .focused(is_focused)
                         .focus_ring(self.focus_ring_enabled)
                         .on_accent_fill(self.tone == GridTone::Primary),

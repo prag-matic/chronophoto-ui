@@ -6,14 +6,13 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::base::{
-    LayoutDirection, Placement, Popover as BasePopover, PopoverState, Presence, ResolvedPosition,
-    Selectable, StyledExt as _, Transition,
+    Align, Placement, PopoverState, Presence, Selectable, StyledExt as _, Transition,
 };
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
-use crate::components::navigation::GridDropdownSurface;
-use crate::components::shared::LayerPriority;
+use crate::components::shared::DynamicPopup;
+use crate::components::shared::dynamic_popup::anchor_to_side;
 use crate::theme::ChronoAppExt;
 
 /// Logical placement for [`Popover`] that mirrors `Start`/`End` in RTL layouts.
@@ -31,12 +30,12 @@ pub enum PopoverAlign {
 }
 
 impl PopoverAlign {
-    fn resolve(self, rtl: bool) -> Anchor {
-        match (self, rtl) {
-            (Self::BottomStart, false) | (Self::BottomEnd, true) => Anchor::BottomLeft,
-            (Self::BottomEnd, false) | (Self::BottomStart, true) => Anchor::BottomRight,
-            (Self::TopStart, false) | (Self::TopEnd, true) => Anchor::TopLeft,
-            (Self::TopEnd, false) | (Self::TopStart, true) => Anchor::TopRight,
+    fn resolve(self) -> (Placement, Align) {
+        match self {
+            Self::BottomStart => (Placement::Bottom, Align::Start),
+            Self::BottomEnd => (Placement::Bottom, Align::End),
+            Self::TopStart => (Placement::Top, Align::Start),
+            Self::TopEnd => (Placement::Top, Align::End),
         }
     }
 }
@@ -46,8 +45,8 @@ type TriggerBuilder = Box<dyn FnOnce(bool, &Window, &App) -> AnyElement>;
 type PopoverContentFn =
     Box<dyn FnOnce(&mut PopoverState, &mut Window, &mut Context<PopoverState>) -> AnyElement>;
 
-/// Collision-aware popover wrapping `gpui_base::Popover` + [`GridDropdownSurface`] at
-/// [`LayerPriority::POPUP`] with `Presence` (`120ms` enter) and `previous_focus` restoration.
+/// Collision-aware popover wrapping `gpui_base::Popover` + [`crate::components::navigation::GridDropdownSurface`] at
+/// [`crate::components::shared::LayerPriority::POPUP`] with `Presence` (`120ms` enter) and `previous_focus` restoration.
 ///
 /// # Examples
 ///
@@ -184,74 +183,115 @@ impl Styled for Popover {
 }
 
 impl RenderOnce for Popover {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let rtl = LayoutDirection::global(cx).is_rtl();
-        let anchor = self
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (placement, align) = self
             .anchor_override
-            .unwrap_or_else(|| self.align.resolve(rtl));
+            .map_or_else(|| self.align.resolve(), anchor_to_side);
         let chrono = cx.chrono();
         let offset = self.offset.unwrap_or(chrono.tokens.spacing.xs);
         let accent = chrono.palette.accent.hsla();
         let surface_id: ElementId = (self.id.clone(), "surface").into();
         let presence_id: ElementId = (self.id.clone(), "presence").into();
+        let content_id: ElementId = (self.id.clone(), "content").into();
 
-        let last_pos: Rc<Cell<Option<ResolvedPosition>>> = Rc::new(Cell::new(None));
-        let pos_capture = last_pos.clone();
-
-        let mut base = BasePopover::new(self.id.clone())
-            .anchor(anchor)
-            .offset(offset)
-            .default_open(self.default_open)
-            .overlay_closable(self.overlay_closable)
-            .refine_style(&self.style)
-            .on_position(move |pos, _| pos_capture.set(Some(pos)));
-
-        if let Some(open) = self.open {
-            base = base.open(open);
-        }
-        if let Some(cb) = self.on_open_change {
-            base = base.on_open_change(move |next, window, cx| cb(*next, window, cx));
-        }
-        if let Some(trigger) = self.trigger {
-            base = base.trigger_with(trigger);
-        }
-
-        let show_arrow = self.arrow;
-        let bordered = self.bordered;
-        let content_fn = self.content;
-        base = base.content(move |state, window, cx| {
-            let sample = Presence::new(presence_id, true)
-                .transition(Transition::new(Duration::from_millis(120)))
-                .sample(window, cx);
-            let inner = content_fn.map(|f| f(state, window, cx));
-            let flipped_top = last_pos.get().and_then(|p| p.placement).map_or_else(
-                || matches!(anchor, Anchor::TopLeft | Anchor::TopRight),
-                |pl| pl == Placement::Top,
-            );
-
-            let opacity = sample.progress.clamp(0.0, 1.0);
-            let surface = if bordered {
-                GridDropdownSurface::new(surface_id)
-                    .p_2()
-                    .opacity(opacity)
-                    .when(show_arrow, |el| {
-                        el.when(flipped_top, |e| e.border_b_2().border_color(accent))
-                            .when(!flipped_top, |e| e.border_t_2().border_color(accent))
-                    })
-                    .children(inner)
-                    .into_any_element()
-            } else {
-                div()
-                    .id(surface_id)
-                    .opacity(opacity)
-                    .children(inner)
-                    .test_support()
-                    .into_any_element()
-            };
-
-            deferred(surface).with_priority(LayerPriority::POPUP)
+        let state = window.use_keyed_state(self.id.clone(), cx, |_, cx| {
+            PopoverState::new(self.default_open, cx)
+        });
+        let (on_open_change, controlled_open) = (self.on_open_change, self.open);
+        state.update(cx, |s, cx| {
+            s.track_focus(None);
+            s.set_on_open_change(on_open_change.map(|cb| {
+                Rc::new(move |next: &bool, w: &mut Window, cx: &mut App| cb(*next, w, cx))
+                    as Rc<dyn Fn(&bool, &mut Window, &mut App)>
+            }));
+            if let Some(open) = controlled_open {
+                s.sync_open(open, window, cx);
+            }
         });
 
-        base
+        let (open, focus_handle) = {
+            let s = state.read(cx);
+            (s.is_open(), s.focus_handle(cx))
+        };
+        let Some(trigger_fn) = self.trigger else {
+            return div().id("empty").into_any_element();
+        };
+
+        let last_placement = window
+            .use_keyed_state((self.id.clone(), "placement"), cx, |_, _| {
+                Rc::new(Cell::new(None::<Placement>))
+            })
+            .read(cx)
+            .clone();
+        let pos_capture = last_placement.clone();
+        let parent_view_id = window.current_view();
+        let (st_click, st_key) = (state.clone(), state.clone());
+        let popup = DynamicPopup::new(self.id.clone(), trigger_fn(open, window, cx))
+            .placement(placement)
+            .align(align)
+            .offset(offset)
+            .refine_style(&self.style)
+            .on_position(move |pos, _| pos_capture.set(pos.placement))
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                cx.stop_propagation();
+                st_click.update(cx, |s, cx| {
+                    if s.is_open() == open {
+                        s.toggle_open(window, cx)
+                    }
+                });
+                cx.notify(parent_view_id);
+            })
+            .on_key_down(move |ev, window, cx| {
+                if matches!(ev.keystroke.key.as_str(), "enter" | "space") {
+                    st_key.update(cx, |s, cx| s.toggle_open(window, cx));
+                    cx.notify(parent_view_id);
+                    cx.stop_propagation();
+                }
+            });
+        if !open {
+            return popup.into_any_element();
+        }
+
+        let opacity = Presence::new(presence_id, true)
+            .transition(Transition::new(Duration::from_millis(120)))
+            .sample(window, cx)
+            .progress
+            .clamp(0.0, 1.0);
+        let inner = self
+            .content
+            .map(|f| state.update(cx, |s, cx| f(s, window, cx)));
+        let flipped_top = last_placement.get().unwrap_or(placement) == Placement::Top;
+        let surface = super::popover_surface(
+            surface_id,
+            self.bordered,
+            self.arrow,
+            flipped_top,
+            opacity,
+            accent,
+            inner,
+        );
+
+        let (st_esc, st_out) = (state.clone(), state);
+        let content = div()
+            .id(content_id)
+            .role(Role::Dialog)
+            .occlude()
+            .tab_group()
+            .track_focus(&focus_handle)
+            .on_key_down(move |ev, window, cx| {
+                if ev.keystroke.key == "escape" {
+                    st_esc.update(cx, |s, cx| s.dismiss(window, cx));
+                    cx.notify(parent_view_id);
+                    cx.stop_propagation();
+                }
+            })
+            .when(self.overlay_closable, |el| {
+                el.on_mouse_down_out(move |_, window, cx| {
+                    st_out.update(cx, |s, cx| s.dismiss(window, cx));
+                    cx.notify(parent_view_id);
+                })
+            })
+            .child(surface);
+        popup.content(content).into_any_element()
     }
 }

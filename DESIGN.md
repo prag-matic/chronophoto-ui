@@ -86,6 +86,9 @@ chrome:
   focus-ring-offset: "0px"
 motion:
   detent-flash-ms: "240ms"
+  micro-ms: "100ms"
+  state-ms: "160ms"
+  overlay-ms: "180ms"
 ---
 
 # Chronophoto UI — Chronophotographic Interval Plate
@@ -113,3 +116,8 @@ The system pairs a deep structural chrome ground (`chrome-bg`, `#141311` in the 
 ## Windows 11 Mica (Variant C: Unified Translucent Plate)
 
 When `mica` is enabled and available on Windows 11 (build `>= 22621`), structural chrome carries native DWM Mica (`DWMSBT_MAINWINDOW` / `DWMSBT_TABBEDWINDOW`) while dense work surfaces, inputs, modals, and popovers sit on calibrated frosted plates. Outside Windows 11 Mica, `resolve_palette` degrades cleanly to paired opaque fallback palettes (`MICA_DARK_FALLBACK`, `MICA_LIGHT_FALLBACK`).
+
+## Structural Chrome & Recessed Gutters
+
+- **Guttered Titlebar (`WindowTitleBar` + `TitleBarPill`):** `TitleBarVariant::Guttered` renders a `40px` borderless `chrome_bg` bar (`8px` start / `6px` end padding) aligned to `24px` floating `TitleBarPill` chips (`chrome_elevated` fill, `1px` `chrome_border` perimeter). `TitleBarVariant::Flush` preserves the classic `34px` full-height cell bar with `1px` bottom rule.
+- **Recessed Workspace Bays (`PaneBay` + `PanePlate` + `SplitSash::recessed`):** `PaneBay` separates `PanePlate` regions with `8px` (`spacing.sm`) recessed `chrome_bg` channels (and `top_inset(false)` beneath a `Guttered` titlebar), while `SplitSash::recessed(true)` hides the resting `1px` hairline and reveals the `3px × 28px` thumb pill on hover or drag. `PanePlateTone::AdaptiveSurface` automatically resolves to `ChromeElevated` under Mica/MicaAlt and `Surface` on opaque palettes.

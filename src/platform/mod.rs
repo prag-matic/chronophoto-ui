@@ -23,3 +23,8 @@ use win32 as imp;
 pub use coordinator::*;
 pub use high_contrast::*;
 pub use probe::*;
+
+/// Returns the raw platform Win32 `HWND` (`isize`) for `window`, if available.
+pub fn window_hwnd_raw(window: &gpui_kit::Window) -> Option<isize> {
+    imp::win32_hwnd(window).map(|h| h as isize)
+}

@@ -1,5 +1,7 @@
 //! Outer modal card shell with padded body and optional flush footer.
 
+use std::time::Duration;
+
 use gpui_kit::base::{StyledExt as _, TestSupportExt as _};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -125,8 +127,22 @@ impl RenderOnce for ModalPlate {
             &palette,
         );
 
+        let overlay_ms = chrono.tokens.motion.overlay_ms;
         if let Some(id) = self.id {
-            root.id(id).test_support().into_any_element()
+            let el = root.id(id.clone()).test_support();
+            if cx.reduce_motion() {
+                el.into_any_element()
+            } else {
+                el.with_animation(
+                    (id, "enter"),
+                    Animation::new(Duration::from_millis(overlay_ms)),
+                    |el, delta| {
+                        let ease = 1.0 - (1.0 - delta).powi(3);
+                        el.opacity(0.85 + 0.15 * ease).mt(px((1.0 - ease) * 6.0))
+                    },
+                )
+                .into_any_element()
+            }
         } else {
             root.into_any_element()
         }

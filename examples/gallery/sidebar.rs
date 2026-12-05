@@ -47,7 +47,6 @@ fn cal_row(palette: &ThemePalette) -> Div {
 
 impl GalleryApp {
     pub(crate) fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = cx.chrono().palette;
         let all_sections = sections::all();
         let total_count: usize = all_sections.iter().filter_map(|s| s.meta().count).sum();
         let is_mica_theme = BUILTIN_THEME_PRESETS
@@ -60,8 +59,9 @@ impl GalleryApp {
         );
 
         div()
+            .id("sidebar-scroll")
             .size_full()
-            .bg(palette.chrome_bg.hsla())
+            .overflow_y_scroll()
             .flex()
             .flex_col()
             .child(
@@ -123,6 +123,7 @@ impl GalleryApp {
                 )
                 .on_click(cx.listener(move |app, _, _, cx| {
                     app.specimen_state = mode;
+                    app.all_list_state.remeasure();
                     app.record_action(format!("Specimen state: {}", mode.label()), cx);
                 }));
                 div().flex_1().min_w_0().h_full().child(btn)

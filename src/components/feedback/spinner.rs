@@ -1,12 +1,14 @@
 //! `ui_scale`-scaled `0px` [`Spinner`] (`Sm 12 / Md 16 / Lg 20px`, `Role::ProgressIndicator`)
 //! that stops requesting animation frames when `cx.reduce_motion()` is enabled.
 
-use std::time::Instant;
+use std::time::Duration;
 
 use gpui_kit::base::{StyledExt as _, TestSupportExt as _};
 use gpui_kit::*;
 
+use super::elapsed_with_wakeup;
 use crate::components::shared::{ControlSize, ControlSized};
+use crate::motion::blend_hsla;
 use crate::theme::ChronoAppExt;
 
 /// Indeterminate `0px` square-segment spinner (`Role::ProgressIndicator`).
@@ -72,14 +74,18 @@ impl RenderOnce for Spinner {
         let cell = size * 0.35;
         let reduce = cx.reduce_motion();
 
+        const STEP_MS: u128 = 150;
         let active_quad = if reduce {
             0usize
         } else {
-            let start = *window
-                .use_keyed_state((self.id.clone(), "epoch"), cx, |_, _| Instant::now())
-                .read(cx);
-            window.request_animation_frame();
-            ((start.elapsed().as_millis() / 150) % 4) as usize
+            let elapsed = elapsed_with_wakeup(
+                &self.id,
+                "epoch",
+                |elapsed| Duration::from_millis((STEP_MS - (elapsed.as_millis() % STEP_MS)) as u64),
+                window,
+                cx,
+            );
+            ((elapsed.as_millis() / STEP_MS) % 4) as usize
         };
 
         let mut grid = div()
@@ -96,10 +102,21 @@ impl RenderOnce for Spinner {
             (px(0.0), size - cell),
         ];
         for (ix, (x, y)) in coords.into_iter().enumerate() {
-            let col = if ix == active_quad {
-                palette.accent.hsla()
+            let col = if reduce {
+                if ix == 0 {
+                    palette.accent.hsla()
+                } else {
+                    palette.chrome_border.hsla()
+                }
             } else {
-                palette.chrome_border.hsla()
+                let trail = (active_quad + 4 - ix) % 4;
+                let weight = match trail {
+                    0 => 1.0,
+                    1 => 0.45,
+                    2 => 0.18,
+                    _ => 0.0,
+                };
+                blend_hsla(palette.chrome_border.hsla(), palette.accent.hsla(), weight)
             };
             grid = grid.child(div().absolute().left(x).top(y).size(cell).bg(col));
         }

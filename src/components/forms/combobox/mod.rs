@@ -6,7 +6,9 @@ mod state;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui_kit::base::{Combobox as BaseCombobox, Popup, Presence, StyledExt as _, Transition};
+use gpui_kit::base::{
+    Align, Combobox as BaseCombobox, Placement, Presence, StyledExt as _, Transition,
+};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
@@ -18,7 +20,7 @@ use crate::a11y::A11yExt as _;
 use crate::components::indicators::GridBadge;
 use crate::components::navigation::{GridCheckOptionRow, GridDropdownSurface};
 use crate::components::shared::{
-    BadgeTone, ControlSize, ControlSized, LayerPriority, resolve_mono_font,
+    BadgeTone, ControlSize, ControlSized, DynamicPopup, resolve_mono_font,
 };
 use crate::theme::ChronoAppExt;
 
@@ -232,26 +234,23 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Combobox<T> {
             let mult = self.multiple;
             let flags = disabled_flags;
             let vals = values;
-            deferred(
-                div()
-                    .id((id.clone(), "popup-box"))
-                    .opacity(sample.progress.clamp(0.0, 1.0))
-                    .on_key_down(move |ev: &KeyDownEvent, window, cx| {
-                        if builders::handle_combobox_key(
-                            &st_key,
-                            ev,
-                            (&flags, &vals),
-                            mult,
-                            cb_key.as_ref(),
-                            window,
-                            cx,
-                        ) {
-                            cx.stop_propagation();
-                        }
-                    })
-                    .child(surface),
-            )
-            .with_priority(LayerPriority::POPUP)
+            div()
+                .id((id.clone(), "popup-box"))
+                .opacity(sample.progress.clamp(0.0, 1.0))
+                .on_key_down(move |ev: &KeyDownEvent, window, cx| {
+                    if builders::handle_combobox_key(
+                        &st_key,
+                        ev,
+                        (&flags, &vals),
+                        mult,
+                        cb_key.as_ref(),
+                        window,
+                        cx,
+                    ) {
+                        cx.stop_propagation();
+                    }
+                })
+                .child(surface)
         });
 
         let st_open = self.state.clone();
@@ -277,8 +276,9 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Combobox<T> {
             .when_some(self.accessibility_label, |el, l| el.aria_label(l))
             .when_some(self.aria_description, |el, d| el.aria_description(d))
             .a11y_disabled(self.disabled);
-        let popup = Popup::new((id.clone(), "popup"), trigger)
-            .anchor(Anchor::BottomLeft)
+        let popup = DynamicPopup::new((id.clone(), "popup"), trigger)
+            .placement(Placement::Bottom)
+            .align(Align::Start)
             .when_some(popup_content, |p, content| p.content(content));
 
         BaseCombobox::new(id)

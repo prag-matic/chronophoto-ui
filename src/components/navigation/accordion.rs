@@ -2,12 +2,11 @@
 //! `GridSectionHeader`-styled triggers, and `MotionReveal` (`140ms`).
 
 use std::rc::Rc;
-use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{
     Accordion as BaseAccordion, AccordionItem as BaseAccordionItem, MotionReveal, StyledExt as _,
-    TestSupportExt as _, Transition, transition,
+    TestSupportExt as _,
 };
 use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder;
@@ -158,6 +157,7 @@ impl<K: Clone + PartialEq + 'static> RenderOnce for Accordion<K> {
             .typography
             .scale_token(chrono.tokens.typography.header);
         let icon_sz = chrono.typography.scale(px(12.0));
+        let overlay_ms = chrono.tokens.motion.overlay_ms;
         let mode = self.mode;
         let heading_level = self.heading_level;
 
@@ -168,10 +168,10 @@ impl<K: Clone + PartialEq + 'static> RenderOnce for Accordion<K> {
 
         for (idx, item) in self.items.into_iter().enumerate() {
             let is_open = expanded_keys.contains(&item.key);
-            let progress = transition(
+            let progress = crate::motion::chrono_transition(
                 (self.id.clone(), format!("rev-{idx}")),
                 if is_open { 1.0_f32 } else { 0.0_f32 },
-                Transition::new(Duration::from_millis(140)),
+                overlay_ms,
                 window,
                 cx,
             );
@@ -250,7 +250,11 @@ impl<K: Clone + PartialEq + 'static> RenderOnce for Accordion<K> {
                     .size(icon_sz),
                 )
                 .when(!item.disabled, |el| {
-                    el.child(FocusRing::rail().focused(is_focused))
+                    el.child(
+                        FocusRing::rail()
+                            .id((self.id.clone(), format!("focus-{idx}")))
+                            .focused(is_focused),
+                    )
                 })
                 .a11y_disabled(item.disabled)
                 .test_support();

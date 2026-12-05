@@ -15,6 +15,7 @@ use crate::components::shared::{
     ClickHandler, ControlSize, ControlSized, FocusRing, GridTooltipExt as _, NavRowTone,
     apply_interactive_focus, resolve_focus_handle, resolve_mono_font,
 };
+use crate::motion::{blend_hsla, chrono_spring, chrono_transition};
 use crate::theme::ChronoAppExt;
 
 /// Vertical navigation item (default `Lg = 34px`) with active indicator bar, scaled icon,
@@ -104,7 +105,17 @@ impl RenderOnce for GridNavRow {
             .clone()
             .unwrap_or_else(|| self.label.clone());
 
-        let (palette, text_size, row_height, icon_size, gap_sm, indicator_w, count_w) = {
+        let (
+            palette,
+            text_size,
+            row_height,
+            icon_size,
+            gap_sm,
+            indicator_w,
+            count_w,
+            micro_ms,
+            state_ms,
+        ) = {
             let chrono = cx.chrono();
             (
                 chrono.palette,
@@ -118,30 +129,52 @@ impl RenderOnce for GridNavRow {
                     .typography
                     .scale(chrono.tokens.chrome.indicator_bar_width),
                 chrono.typography.scale(px(44.0)),
+                chrono.tokens.motion.micro_ms,
+                chrono.tokens.motion.state_ms,
             )
         };
         let mono = resolve_mono_font(cx);
 
+        let sel_target = if self.selected && !self.disabled {
+            1.0
+        } else {
+            0.0
+        };
+        let sel_t = chrono_transition((self.id.clone(), "sel"), sel_target, micro_ms, window, cx);
+        let rail_h = chrono_spring((self.id.clone(), "rail"), sel_target, state_ms, window, cx);
+
         let selected_bg = self.tone.selected_bg(&palette);
         let hover_bg = self.tone.hover_bg(&palette);
+        let rest_row_bg = if self.disabled {
+            palette.disabled_bg.hsla()
+        } else {
+            blend_hsla(Hsla::transparent_black(), selected_bg, sel_t)
+        };
         let icon_color = if self.disabled {
             palette.disabled_text.hsla()
-        } else if self.selected {
-            palette.accent.hsla()
         } else {
-            self.tone.muted_icon_color(&palette)
+            blend_hsla(
+                self.tone.muted_icon_color(&palette),
+                palette.accent.hsla(),
+                sel_t,
+            )
         };
         let text_color = if self.disabled {
             palette.disabled_text.hsla()
         } else {
-            self.tone.text_color(&palette, self.selected)
+            blend_hsla(
+                self.tone.text_color(&palette, false),
+                self.tone.text_color(&palette, true),
+                sel_t,
+            )
         };
-        let indicator_bg = if self.selected && !self.disabled {
-            palette.accent.hsla()
+        let indicator_bg = if rail_h > 0.01 && !self.disabled {
+            palette.accent.hsla().opacity(sel_t.max(rail_h))
         } else {
             Hsla::transparent_black()
         };
         let border_col = self.tone.border_color(&palette);
+        let focus_id: ElementId = (self.id.clone(), "focus").into();
 
         let mut root = div().id(self.id);
         if let Some(role) = self.role.resolve(|| Role::Button) {
@@ -157,13 +190,7 @@ impl RenderOnce for GridNavRow {
             .flex_row_dir(cx)
             .items_center()
             .justify_between()
-            .bg(if self.disabled {
-                palette.disabled_bg.hsla()
-            } else if self.selected {
-                selected_bg
-            } else {
-                Hsla::transparent_black()
-            })
+            .bg(rest_row_bg)
             .border_b_1()
             .border_color(border_col)
             .when(!self.disabled, |el| {
@@ -191,7 +218,9 @@ impl RenderOnce for GridNavRow {
                             .w(indicator_w)
                             .flex_shrink_0()
                             .h_full()
-                            .bg(indicator_bg),
+                            .flex()
+                            .items_center()
+                            .child(div().w_full().h(relative(rail_h)).bg(indicator_bg)),
                     )
                     .child(
                         Icon::default()
@@ -243,6 +272,7 @@ impl RenderOnce for GridNavRow {
             .when(!self.disabled, |el| {
                 el.child(
                     FocusRing::rail()
+                        .id(focus_id)
                         .focused(is_focused)
                         .focus_ring(self.focus_ring_enabled),
                 )

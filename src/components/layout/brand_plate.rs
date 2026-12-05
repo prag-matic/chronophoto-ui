@@ -31,6 +31,7 @@ pub struct BrandPlate {
     wordmark: SharedString,
     logo_svg: Option<SharedString>,
     subtitle: Option<SharedString>,
+    bordered: bool,
 }
 
 impl BrandPlate {
@@ -42,6 +43,7 @@ impl BrandPlate {
             wordmark: wordmark.into(),
             logo_svg: None,
             subtitle: None,
+            bordered: true,
         }
     }
 
@@ -68,6 +70,13 @@ impl BrandPlate {
         self.subtitle = Some(subtitle.into());
         self
     }
+
+    /// Controls whether the `1px` trailing `chrome_border` divider, `spacing.lg` end padding,
+    /// and `h_full()` stretch are applied (default `true`). Set `false` inside a [`super::TitleBarPill`].
+    pub fn bordered(mut self, bordered: bool) -> Self {
+        self.bordered = bordered;
+        self
+    }
 }
 
 impl Styled for BrandPlate {
@@ -88,10 +97,12 @@ impl RenderOnce for BrandPlate {
         let mono = resolve_mono_font(cx);
 
         let root = div()
-            .h_full()
-            .pe(end_pad, cx)
-            .border_e(px(1.0), cx)
-            .border_color(palette.chrome_border.hsla())
+            .when(self.bordered, |el| {
+                el.h_full()
+                    .pe(end_pad, cx)
+                    .border_e(px(1.0), cx)
+                    .border_color(palette.chrome_border.hsla())
+            })
             .flex_row_dir(cx)
             .items_center()
             .gap_2()

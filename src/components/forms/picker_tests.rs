@@ -61,3 +61,100 @@ fn select_and_combobox_click_to_open(cx: &mut TestAppContext) {
     vcx.simulate_click(cmb_pos, Modifiers::default());
     vcx.update(|_, cx| assert!(cmb_ref.unwrap().read(cx).is_open()));
 }
+
+#[gpui_kit::test]
+fn select_opens_below_by_default_and_flips_above_near_bottom(cx: &mut TestAppContext) {
+    struct PlacementHarness {
+        top_sel: Entity<SelectState<&'static str>>,
+        bot_sel: Entity<SelectState<&'static str>>,
+    }
+    impl Render for PlacementHarness {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let opts = vec![
+                SelectOption::new("a", "Alpha"),
+                SelectOption::new("b", "Beta"),
+                SelectOption::new("c", "Gamma"),
+                SelectOption::new("d", "Delta"),
+            ];
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .justify_between()
+                .child(
+                    Select::new(&self.top_sel)
+                        .id("top-sel")
+                        .options(opts.clone()),
+                )
+                .child(Select::new(&self.bot_sel).id("bot-sel").options(opts))
+        }
+    }
+
+    let mut top_ref = None;
+    let mut bot_ref = None;
+    let (_, vcx) = cx.add_window_view(|window, cx| {
+        crate::init(cx);
+        apply_theme("chronophotographic", WindowAppearance::Dark, false, cx);
+        let top = cx.new(SelectState::new);
+        let bot = cx.new(SelectState::new);
+        top_ref = Some(top.clone());
+        bot_ref = Some(bot.clone());
+        let view = cx.new(|_| PlacementHarness {
+            top_sel: top,
+            bot_sel: bot,
+        });
+        Root::new(view, window, cx)
+    });
+    vcx.update(|window, cx| {
+        window.activate_window();
+        window.draw(cx).clear(cx);
+    });
+
+    let eid = |base: &'static str, part: &'static str| -> gpui_kit::ElementId {
+        (gpui_kit::ElementId::from(base), part).into()
+    };
+
+    // Top select should open below its trigger.
+    let top_center = vcx.update(|window, _| {
+        test_support::find(window, &[], &"top-sel".into())
+            .unwrap()
+            .bounds()
+            .center()
+    });
+    vcx.simulate_click(top_center, Modifiers::default());
+    vcx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let trig = test_support::find(window, &[], &"top-sel".into())
+            .unwrap()
+            .bounds();
+        let surf = test_support::find(window, &[], &eid("top-sel", "surface"))
+            .unwrap()
+            .bounds();
+        assert!(
+            surf.top() >= trig.bottom(),
+            "top select should open below trigger: surf={surf:?}, trig={trig:?}"
+        );
+    });
+
+    // Bottom select should flip dynamically above its trigger.
+    let bot_center = vcx.update(|window, _| {
+        test_support::find(window, &[], &"bot-sel".into())
+            .unwrap()
+            .bounds()
+            .center()
+    });
+    vcx.simulate_click(bot_center, Modifiers::default());
+    vcx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let trig = test_support::find(window, &[], &"bot-sel".into())
+            .unwrap()
+            .bounds();
+        let surf = test_support::find(window, &[], &eid("bot-sel", "surface"))
+            .unwrap()
+            .bounds();
+        assert!(
+            surf.bottom() <= trig.top(),
+            "bottom select should flip above trigger: surf={surf:?}, trig={trig:?}"
+        );
+    });
+}

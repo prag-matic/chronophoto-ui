@@ -9,6 +9,7 @@ use gpui_kit::*;
 use crate::a11y::{Live, LiveRegion};
 use crate::components::actions::GridCellButton;
 use crate::components::shared::{AlertTone, GridTooltipExt as _, resolve_mono_font};
+use crate::motion::enter_progress;
 use crate::theme::ChronoAppExt;
 
 enum AlertActionItem {
@@ -163,6 +164,8 @@ impl RenderOnce for AlertBanner {
             })
             .collect();
 
+        let overlay_ms = cx.chrono().tokens.motion.overlay_ms;
+        let enter_t = enter_progress(&self.id, overlay_ms, window, cx);
         let msg_id = (self.id.clone(), "msg");
         let region = LiveRegion::new(self.id, live)
             .label(self.message.clone())
@@ -217,6 +220,7 @@ impl RenderOnce for AlertBanner {
                         .children(rendered_actions),
                 )
             })
+            .when(enter_t < 1.0, |el| el.opacity(0.65 + 0.35 * enter_t))
             .refine_style(&self.style);
         RenderOnce::render(region, window, cx)
     }

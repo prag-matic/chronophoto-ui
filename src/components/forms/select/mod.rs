@@ -7,7 +7,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{Popup, Presence, Select as BaseSelect, StyledExt as _, Transition};
+use gpui_kit::base::{
+    Align, Placement, Presence, Select as BaseSelect, StyledExt as _, Transition,
+};
 use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -19,7 +21,7 @@ use super::select_option::{
 };
 use crate::a11y::A11yExt as _;
 use crate::components::navigation::{GridCheckOptionRow, GridDropdownSurface};
-use crate::components::shared::{ControlSize, LayerPriority, resolve_mono_font};
+use crate::components::shared::{ControlSize, DynamicPopup, resolve_mono_font};
 use crate::theme::ChronoAppExt;
 
 /// Callback invoked when [`Select`] changes its selected value.
@@ -189,62 +191,58 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
             let flags = disabled_flags;
             let vals = values;
             let lbls = labels;
-            deferred(
-                div()
-                    .id((id.clone(), "popup-box"))
-                    .track_focus(&content_focus)
-                    .opacity(sample.progress.clamp(0.0, 1.0))
-                    .on_key_down(move |ev: &KeyDownEvent, window, cx| {
-                        let key = ev.keystroke.key.as_str();
-                        match key {
-                            "down" | "up" => {
-                                let forward = key == "down";
+            div()
+                .id((id.clone(), "popup-box"))
+                .track_focus(&content_focus)
+                .opacity(sample.progress.clamp(0.0, 1.0))
+                .on_key_down(move |ev: &KeyDownEvent, window, cx| {
+                    let key = ev.keystroke.key.as_str();
+                    match key {
+                        "down" | "up" => {
+                            let forward = key == "down";
+                            st_key.update(cx, |s, cx| {
+                                s.highlighted = step_enabled_index(&flags, s.highlighted, forward);
+                                cx.notify();
+                            });
+                            cx.stop_propagation();
+                        }
+                        "enter" => {
+                            let idx = st_key.read(cx).highlighted;
+                            if let Some(i) = idx.filter(|&i| !flags[i]) {
+                                let v = vals[i].clone();
                                 st_key.update(cx, |s, cx| {
-                                    s.highlighted =
-                                        step_enabled_index(&flags, s.highlighted, forward);
-                                    cx.notify();
+                                    s.set_selected(Some(v.clone()), cx);
+                                    s.set_open(false, window, cx);
                                 });
+                                if let Some(ref f) = cb_key {
+                                    f(Some(v), window, cx);
+                                }
                                 cx.stop_propagation();
                             }
-                            "enter" => {
-                                let idx = st_key.read(cx).highlighted;
-                                if let Some(i) = idx.filter(|&i| !flags[i]) {
-                                    let v = vals[i].clone();
-                                    st_key.update(cx, |s, cx| {
-                                        s.set_selected(Some(v.clone()), cx);
-                                        s.set_open(false, window, cx);
-                                    });
-                                    if let Some(ref f) = cb_key {
-                                        f(Some(v), window, cx);
-                                    }
-                                    cx.stop_propagation();
-                                }
-                            }
-                            _ if key.chars().count() == 1 && !ev.keystroke.modifiers.modified() => {
-                                st_key.update(cx, |s, cx| {
-                                    let expired = s.typeahead_at.is_none_or(|t| {
-                                        t.elapsed() > std::time::Duration::from_millis(500)
-                                    });
-                                    if expired {
-                                        s.typeahead.clear();
-                                    }
-                                    s.typeahead.push_str(&key.to_lowercase());
-                                    s.typeahead_at = Some(std::time::Instant::now());
-                                    if let Some(idx) = lbls.iter().enumerate().find_map(|(i, l)| {
-                                        (!flags[i] && l.to_lowercase().starts_with(&s.typeahead))
-                                            .then_some(i)
-                                    }) {
-                                        s.highlighted = Some(idx);
-                                        cx.notify();
-                                    }
-                                });
-                            }
-                            _ => {}
                         }
-                    })
-                    .child(surface),
-            )
-            .with_priority(LayerPriority::POPUP)
+                        _ if key.chars().count() == 1 && !ev.keystroke.modifiers.modified() => {
+                            st_key.update(cx, |s, cx| {
+                                let expired = s.typeahead_at.is_none_or(|t| {
+                                    t.elapsed() > std::time::Duration::from_millis(500)
+                                });
+                                if expired {
+                                    s.typeahead.clear();
+                                }
+                                s.typeahead.push_str(&key.to_lowercase());
+                                s.typeahead_at = Some(std::time::Instant::now());
+                                if let Some(idx) = lbls.iter().enumerate().find_map(|(i, l)| {
+                                    (!flags[i] && l.to_lowercase().starts_with(&s.typeahead))
+                                        .then_some(i)
+                                }) {
+                                    s.highlighted = Some(idx);
+                                    cx.notify();
+                                }
+                            });
+                        }
+                        _ => {}
+                    }
+                })
+                .child(surface)
         });
 
         let st_open = self.state.clone();
@@ -269,8 +267,9 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Select<T> {
             })
             .when_some(self.aria_description, |el, d| el.aria_description(d))
             .a11y_disabled(self.disabled);
-        let popup = Popup::new((id.clone(), "popup"), trigger)
-            .anchor(Anchor::BottomLeft)
+        let popup = DynamicPopup::new((id.clone(), "popup"), trigger)
+            .placement(Placement::Bottom)
+            .align(Align::Start)
             .when_some(popup_content, |p, content| p.content(content));
 
         BaseSelect::new(id)

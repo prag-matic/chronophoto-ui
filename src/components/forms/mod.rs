@@ -6,6 +6,7 @@ pub mod calendar_header;
 pub mod checkbox;
 pub mod combobox;
 pub mod compact_input_row;
+pub mod compact_slider;
 pub mod date_picker;
 pub mod form_field;
 pub mod input_box;
@@ -18,6 +19,7 @@ pub mod switch;
 pub mod textarea;
 pub mod time_field;
 pub mod time_value;
+pub mod timeline_scrubber;
 
 #[cfg(all(test, feature = "test-support"))]
 mod picker_tests;
@@ -31,6 +33,7 @@ pub use calendar_date::*;
 pub use checkbox::*;
 pub use combobox::*;
 pub use compact_input_row::*;
+pub use compact_slider::*;
 pub use date_picker::*;
 pub use form_field::*;
 pub use input_box::*;
@@ -43,6 +46,7 @@ pub use switch::*;
 pub use textarea::*;
 pub use time_field::*;
 pub use time_value::*;
+pub use timeline_scrubber::*;
 
 use gpui_kit::*;
 
@@ -75,4 +79,29 @@ pub(crate) fn control_label_col(
         );
     }
     col
+}
+
+pub(crate) fn checkbox_colors(
+    palette: &crate::palette::ThemePalette,
+    disabled: bool,
+    t_active: f32,
+) -> (Hsla, Hsla, Hsla, Hsla) {
+    if disabled {
+        return (
+            palette.disabled_bg.hsla(),
+            palette.disabled_border.hsla(),
+            palette.disabled_text.hsla(),
+            palette.disabled_text.hsla(),
+        );
+    }
+    (
+        crate::motion::blend_hsla(palette.input_bg.hsla(), palette.accent.hsla(), t_active),
+        crate::motion::blend_hsla(
+            palette.chrome_border.hsla(),
+            palette.accent.hsla(),
+            t_active,
+        ),
+        palette.accent_foreground.hsla(),
+        palette.chrome_text.hsla(),
+    )
 }

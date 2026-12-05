@@ -15,7 +15,10 @@ pub use crate::components::shared::{
     RovingFocusItem, SashStepHandler, apply_shadow_for_palette, resolve_mono_font,
     resolve_sans_font, shadow_for_palette,
 };
-pub use crate::motion::{DecayPulse, InterpolatedScalar, PanelMotion};
+pub use crate::motion::{
+    DecayPulse, DetentState, InterpolatedScalar, PanelMotion, blend_hsla, chrono_spring,
+    chrono_transition, use_detent_state,
+};
 pub use crate::palette::{PaletteTone, RgbaHex, ThemeBackdrop, ThemePalette};
 pub use crate::root::{ChronoRootPlugin, init};
 pub use crate::theme::{
