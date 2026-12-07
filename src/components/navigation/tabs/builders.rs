@@ -1,10 +1,14 @@
 use std::rc::Rc;
 
+use gpui_kit::assets::IconName;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::Icon;
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
-use super::Tabs;
+use super::{TabToggleExpandHandler, Tabs};
 use crate::components::shared::{ControlSize, ControlSized};
+use crate::theme::ChronoAppExt;
 
 /// Visual variant for [`Tabs`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -14,6 +18,8 @@ pub enum TabsVariant {
     Line,
     /// `1px`-divided segmented control cells with `surface_selected` fill.
     Segmented,
+    /// Flush edge-to-edge `PanePlate` header strip with `1px`-divided cells and `2px` top accent bar.
+    Plate,
 }
 
 /// Descriptor for a single tab inside [`Tabs`].
@@ -73,8 +79,10 @@ impl<T: Clone + PartialEq + 'static> Tabs<T> {
             items: Vec::new(),
             wrap: false,
             closable: false,
+            expanded: true,
             on_change: None,
             on_close: None,
+            on_toggle_expand: None,
             content: None,
         }
     }
@@ -127,6 +135,17 @@ impl<T: Clone + PartialEq + 'static> Tabs<T> {
         self
     }
 
+    /// Makes the tab bar collapsible with a flush trailing chevron toggle cell.
+    pub fn collapsible(
+        mut self,
+        expanded: bool,
+        on_toggle: impl Fn(bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.expanded = expanded;
+        self.on_toggle_expand = Some(Rc::new(on_toggle));
+        self
+    }
+
     /// Renders an active `Role::TabPanel` below the tab strip for the selected value.
     pub fn content<E: IntoElement>(
         mut self,
@@ -150,4 +169,61 @@ impl<T: Clone + PartialEq + 'static> ControlSized for Tabs<T> {
         self.control_size = size;
         self
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn render_collapse_toggle(
+    id: &ElementId,
+    expanded: bool,
+    is_plate: bool,
+    is_line: bool,
+    height: Pixels,
+    icon_sz: Pixels,
+    soft_border: Hsla,
+    rtl: bool,
+    on_toggle: TabToggleExpandHandler,
+    cx: &App,
+) -> AnyElement {
+    let palette = cx.chrono().palette;
+    let toggle_icon = if expanded {
+        IconName::ChevronUp
+    } else {
+        IconName::ChevronDown
+    };
+    let toggle_label = if expanded {
+        "Collapse panel"
+    } else {
+        "Expand panel"
+    };
+
+    div()
+        .id((id.clone(), "collapse-toggle"))
+        .role(Role::Button)
+        .aria_label(toggle_label)
+        .w(height)
+        .h(height)
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .border_color(soft_border)
+        .when(rtl, |e| e.border_r_1())
+        .when(!rtl, |e| e.border_l_1())
+        .when(is_plate, |e| {
+            e.bg(palette.chrome_elevated.hsla().opacity(0.5))
+                .when(expanded, |d| d.border_b_1())
+        })
+        .when(is_line && expanded, |e| e.border_b_1())
+        .text_color(palette.chrome_muted.hsla())
+        .cursor_pointer()
+        .hover(move |s| {
+            s.bg(palette.surface_hover.hsla())
+                .text_color(palette.chrome_text.hsla())
+        })
+        .on_click(move |_, window, cx| {
+            on_toggle(!expanded, window, cx);
+        })
+        .child(Icon::new(toggle_icon).size(icon_sz))
+        .test_support()
+        .into_any_element()
 }

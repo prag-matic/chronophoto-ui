@@ -22,6 +22,7 @@ use crate::theme::ChronoAppExt;
 
 type TabChangeHandler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 type TabCloseHandler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
+type TabToggleExpandHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type TabContentFn<T> = Box<dyn Fn(&T, &mut Window, &mut App) -> AnyElement>;
 
 /// Hybrid `Line` / `Segmented` [`Tabs`] strip wrapping `gpui_base::{Tabs, Tab}` with
@@ -50,8 +51,10 @@ pub struct Tabs<T: Clone + PartialEq + 'static> {
     pub(super) items: Vec<TabItem<T>>,
     pub(super) wrap: bool,
     pub(super) closable: bool,
+    pub(super) expanded: bool,
     pub(super) on_change: Option<TabChangeHandler<T>>,
     pub(super) on_close: Option<TabCloseHandler<T>>,
+    pub(super) on_toggle_expand: Option<TabToggleExpandHandler>,
     pub(super) content: Option<TabContentFn<T>>,
 }
 
@@ -72,22 +75,32 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Tabs<T> {
         let total = self.items.len();
         let rtl = LayoutDirection::global(cx).is_rtl();
 
+        let is_plate = self.variant == TabsVariant::Plate;
+        let is_segmented = self.variant == TabsVariant::Segmented;
+        let is_line = self.variant == TabsVariant::Line;
+        let soft_border = palette.chrome_border.hsla().opacity(0.65);
+
         let mut list = BaseTabs::new((self.id.clone(), "list"))
             .h(height)
             .flex_row_dir(cx)
             .items_center()
             .when(self.wrap, |el| el.flex_wrap().h_auto())
-            .when(self.variant == TabsVariant::Segmented, |el| {
+            .when(is_segmented, |el| {
                 el.border_1()
                     .border_color(palette.chrome_border.hsla())
                     .bg(palette.chrome_bg.hsla())
             })
-            .when(self.variant == TabsVariant::Line, |el| {
+            .when(is_plate, |el| {
+                el.w_full()
+                    .bg(palette.chrome_elevated.hsla().opacity(0.5))
+                    .when(self.expanded, |e| e.border_b_1().border_color(soft_border))
+            })
+            .when(is_line && self.expanded, |el| {
                 el.border_b_1().border_color(palette.chrome_border.hsla())
             });
 
         for (idx, item) in self.items.into_iter().enumerate() {
-            let is_sel = self.selected.as_ref() == Some(&item.value);
+            let is_sel = self.expanded && self.selected.as_ref() == Some(&item.value);
             let show_close = item.closable.unwrap_or(self.closable) && !item.disabled;
             let bar_w = transition(
                 (self.id.clone(), format!("bar-{idx}")),
@@ -102,6 +115,8 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Tabs<T> {
             let close_label: SharedString = format!("Close {}", item.label).into();
             let val_click = item.value.clone();
             let on_change = self.on_change.clone();
+            let on_toggle_for_tab = self.on_toggle_expand.clone();
+            let was_expanded = self.expanded;
             let val_close = item.value;
             let on_close = self.on_close.clone();
 
@@ -125,16 +140,21 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Tabs<T> {
                 } else {
                     palette.chrome_muted.hsla()
                 })
-                .when(self.variant == TabsVariant::Segmented && idx > 0, |el| {
+                .when(is_segmented && idx > 0, |el| {
                     el.border_color(palette.chrome_border.hsla())
                         .when(rtl, |e| e.border_r_1())
                         .when(!rtl, |e| e.border_l_1())
                 })
-                .when(self.variant == TabsVariant::Segmented && is_sel, |el| {
+                .when(is_plate, |el| {
+                    el.border_color(soft_border)
+                        .when(rtl, |e| e.border_l_1())
+                        .when(!rtl, |e| e.border_r_1())
+                })
+                .when((is_segmented || is_plate) && is_sel, |el| {
                     el.bg(palette.surface_selected.hsla())
                 })
                 .when(!item.disabled, |el| {
-                    let (hover_bg, hover_fg) = if is_sel && self.variant == TabsVariant::Segmented {
+                    let (hover_bg, hover_fg) = if is_sel && (is_segmented || is_plate) {
                         (palette.surface_selected.hsla(), palette.chrome_text.hsla())
                     } else {
                         (palette.surface_hover.hsla(), palette.chrome_text.hsla())
@@ -144,6 +164,9 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Tabs<T> {
                         .on_click(move |_, window, cx| {
                             if let Some(ref f) = on_change {
                                 f(&val_click, window, cx);
+                            }
+                            if !was_expanded && let Some(ref toggle) = on_toggle_for_tab {
+                                toggle(true, window, cx);
                             }
                         })
                 })
@@ -172,11 +195,12 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Tabs<T> {
                             .test_support(),
                     )
                 })
-                .when(self.variant == TabsVariant::Line && bar_w > 0.01, |el| {
+                .when((is_line || is_plate) && bar_w > 0.01, |el| {
                     el.child(
                         div()
                             .absolute()
-                            .bottom_0()
+                            .when(is_line, |d| d.bottom_0())
+                            .when(is_plate, |d| d.top_0())
                             .left_0()
                             .right_0()
                             .h(px(2.0))
@@ -202,23 +226,51 @@ impl<T: Clone + PartialEq + 'static> RenderOnce for Tabs<T> {
                 .into_any_element()
         };
 
-        let panel = self.selected.as_ref().and_then(|sel| {
-            self.content.as_ref().map(|render| {
-                div()
-                    .id((self.id.clone(), "panel"))
-                    .role(Role::TabPanel)
-                    .w_full()
-                    .child(render(sel, window, cx))
-                    .test_support()
+        let header = if let Some(on_toggle) = self.on_toggle_expand {
+            div()
+                .w_full()
+                .flex_row_dir(cx)
+                .items_stretch()
+                .child(div().flex_1().min_w_0().child(strip))
+                .child(builders::render_collapse_toggle(
+                    &self.id,
+                    self.expanded,
+                    is_plate,
+                    is_line,
+                    height,
+                    icon_sz,
+                    soft_border,
+                    rtl,
+                    on_toggle,
+                    cx,
+                ))
+                .into_any_element()
+        } else {
+            strip
+        };
+
+        let panel = self
+            .expanded
+            .then(|| {
+                self.selected.as_ref().and_then(|sel| {
+                    self.content.as_ref().map(|render| {
+                        div()
+                            .id((self.id.clone(), "panel"))
+                            .role(Role::TabPanel)
+                            .w_full()
+                            .child(render(sel, window, cx))
+                            .test_support()
+                    })
+                })
             })
-        });
+            .flatten();
 
         div()
             .id(self.id)
             .w_full()
             .flex()
             .flex_col()
-            .child(strip)
+            .child(header)
             .children(panel)
             .refine_style(&self.style)
     }
